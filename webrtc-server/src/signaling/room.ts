@@ -140,21 +140,24 @@ export default class Room extends EventEmitter<RoomEvents> {
   }
 
   addJoiningPeer(client: io.Socket): void {
-    this.log.debug('addJoiningPeer()', { peerID: client.id });
-    if (this.joiningPeers.has(client.id) || this.peers.has(client.id)) {
+    if (
+      this.getPeerIDFromJoiningPeer(client) !== undefined ||
+      this.getPeerIDFromPeer(client) !== undefined
+    ) {
       throw new SignalingError(
         'peerID already exists in room and joining queue',
         HttpStatus.NOT_FOUND,
       );
     }
     const peer = new Peer(client);
+    this.log.debug('addJoiningPeer()', { peerID: peer.id });
     this.handlePeer(peer);
     void this.queueTasks.push(async () => {
-      this.joiningPeers.set(client.id, peer);
+      this.joiningPeers.set(peer.id, peer);
       this.admin.acceptDTO('new-user', {
         status: 'OK',
         data: {
-          peerID: client.id,
+          peerID: peer.id,
         },
       });
     });
@@ -168,7 +171,7 @@ export default class Room extends EventEmitter<RoomEvents> {
       throw new SignalingError('PeerID not found', HttpStatus.NOT_FOUND);
     }
     void this.queueTasks.push(async () => {
-      this.log.debug('acceptPeer()', { accpeted_peerID: peerID, client_peerID: client.id });
+      this.log.debug('acceptPeer()', { accpeted_peerID: peerID, client_peerID: this.admin.id });
       const peer = this.joiningPeers.get(peerID) as Peer;
       peer.notify('accept-join', 'accepted joining');
       this.joiningPeers.delete(peerID);
@@ -199,8 +202,12 @@ export default class Room extends EventEmitter<RoomEvents> {
 
   removePeer(peerID: signalingTypes.PeerID, client: io.Socket): void {
     void this.queueTasks.push(async () => {
-      this.log.debug('removePeer()', { accpeted_peerID: peerID, client_peerID: client.id });
-      if (!this.isAdmin(peerID) && peerID !== client.id) {
+      const issuerID = this.getPeerIDFromPeer(client);
+      if (issuerID === undefined) {
+        throw new SignalingError('user not registerd in room', HttpStatus.FORBIDDEN);
+      }
+      this.log.debug('removePeer()', { accpeted_peerID: peerID, client_peerID: issuerID });
+      if (!this.isAdmin(issuerID) && peerID !== issuerID) {
         this.log.warn('not admin user try to remove other pairs', {
           ip: client.handshake.address,
         });
@@ -224,8 +231,10 @@ export default class Room extends EventEmitter<RoomEvents> {
   }
 
   private isAdmin(issue: signalingTypes.PeerID | io.Socket): boolean {
-    const id = typeof issue === 'string' ? issue : issue.id;
-    return this.admin.id === id;
+    if (typeof issue === 'string') {
+      return this.admin.id === issue;
+    }
+    return this.admin.client === issue;
   }
 
   private handleProducerRouter(): void {
@@ -495,6 +504,24 @@ export default class Room extends EventEmitter<RoomEvents> {
 
   private getOtherPeers(excludedPeer: Peer): Peer[] {
     return Array.from(this.peers.values()).filter((peer) => peer !== excludedPeer);
+  }
+
+  getPeerIDFromPeer(client: io.Socket): signalingTypes.PeerID | undefined {
+    for (const [peerID, peer] of this.peers) {
+      if (client === peer.client) {
+        return peerID;
+      }
+    }
+    return undefined;
+  }
+
+  getPeerIDFromJoiningPeer(client: io.Socket): signalingTypes.PeerID | undefined {
+    for (const [peerID, peer] of this.joiningPeers) {
+      if (client === peer.client) {
+        return peerID;
+      }
+    }
+    return undefined;
   }
 
   get id(): string {

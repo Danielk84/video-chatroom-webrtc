@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import { randomUUIDv7 } from 'node:crypto';
 import io from 'socket.io';
 import { HttpStatus, Logger } from '@nestjs/common';
 import * as mediasoup from 'mediasoup';
@@ -50,6 +51,7 @@ type PeerEvents = {
 
 export default class Peer extends EventEmitter<PeerEvents> {
   private joinTimer: ReturnType<typeof setTimeout>;
+  private peerID: string;
   private joined: boolean = false;
   private displayName: string;
   private device: signalingTypes.PeerDevice;
@@ -76,6 +78,7 @@ export default class Peer extends EventEmitter<PeerEvents> {
 
   constructor(public readonly client: io.Socket) {
     super();
+    this.peerID = randomUUIDv7();
     this.log.debug('constructor', { peerID: this.id });
     this.joinTimer = setTimeout(() => {
       this.close();
@@ -671,7 +674,7 @@ export default class Peer extends EventEmitter<PeerEvents> {
   }
 
   get id(): signalingTypes.PeerID {
-    return this.client.id;
+    return this.peerID;
   }
 
   get remoteAddress(): string {
