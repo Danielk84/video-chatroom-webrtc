@@ -1,10 +1,13 @@
+import fs from 'node:fs';
 import { CsrfProtectionOptions, HttpStatus } from '@nestjs/common';
 import type { CorsOptions } from '@nestjs/common/internal';
 import type { types as mediasoupTypes } from 'mediasoup';
-import type { ConsoleLoggerOptions } from '@nestjs/common';
+import type { ConsoleLoggerOptions, LogLevel } from '@nestjs/common';
+import type { HttpsOptions } from '@nestjs/common/interfaces/external/https-options.interface.js';
 
 export type ConfigType = {
   port: number;
+  httpsOptions: HttpsOptions;
   logger: ConsoleLoggerOptions;
   cors: CorsOptions;
   csrf: CsrfProtectionOptions;
@@ -31,30 +34,47 @@ export type ConfigType = {
   };
 };
 
+function parseEnvList(key: string): string[] {
+  if (key === '') {
+    throw new Error('invalid env key');
+  }
+  const value = process.env[key];
+  if (value === undefined) {
+    throw new Error(`undefined value for key=${key}`);
+  }
+  return value
+    .split(',')
+    .map((value) => value.trim());
+}
+
 const config: ConfigType = {
-  port: 3000,
+  port: parseInt(process.env['PORT'] ?? '3000'),
+  httpsOptions: {
+    key: fs.readFileSync(process.env['HTTPS_PRIVATE_KEY'] ?? './secrets/private-key.pem'),
+    cert: fs.readFileSync(process.env['HTTPS_PUBLIC_CERT'] ?? './secrets/public-certificate.pem'),
+  },
   logger: {
     json: true,
     colors: false,
-    logLevels: ['log', 'fatal', 'error', 'warn', 'debug', 'verbose'],
+    logLevels: parseEnvList('LOGGER_LOGLEVEL') as LogLevel[],
     timestamp: true,
   },
   cors: {
-    origin: (process.env.CORS_ORIGINS ?? 'http://localhost:3001').split(','),
+    origin: parseEnvList('CORS_ORIGINS'),
     maxAge: 600,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     optionsSuccessStatus: HttpStatus.NO_CONTENT,
   },
   csrf: {
-    trustedOrigins: ['http://localhost:3000', 'ws://localhost:3000'],
+    trustedOrigins: parseEnvList('CSRF_TRUSTED_ORIGINS'),
   },
   sfuSettings: {
-    workerPool: 5,
-    maxPeerJoinTimerSec: 10,
+    workerPool: parseInt(process.env['SFU_WORKER_POOL'] ?? '1'),
+    maxPeerJoinTimerSec: parseInt(process.env['SFU_PEER_JOIN_TIMER_SEC'] ?? '10'),
     workerSettings: {
-      logLevel: 'debug',
-      logTags: ['bwe', 'dtls', 'ice', 'info', 'message', 'rtcp', 'rtp', 'sctp', 'srtp'],
+      logLevel: (process.env['WORKER_SETTINGS_LOGLEVEL'] ?? 'warn') as mediasoupTypes.WorkerLogLevel,
+      logTags: parseEnvList('WORKER_SETTINGS_LOGTAGS') as mediasoupTypes.WorkerLogTag[],
     },
     webRtcServerOptions: {
       listenInfos: [
@@ -62,7 +82,7 @@ const config: ConfigType = {
           protocol: 'udp',
           ip: process.env['MEDIASOUP_LISTEN_IP'] ?? '0.0.0.0',
           announcedAddress: process.env['MEDIASOUP_ANNOUNCED_ADDRESS'],
-          port: 44444,
+          port: parseInt(process.env['WEBRTC_SERVER_UDP_PORT'] ?? '44444'),
           sendBufferSize: undefined,
           recvBufferSize: undefined,
         },
@@ -70,7 +90,7 @@ const config: ConfigType = {
           protocol: 'tcp',
           ip: process.env['MEDIASOUP_LISTEN_IP'] ?? '0.0.0.0',
           announcedAddress: process.env['MEDIASOUP_ANNOUNCED_ADDRESS'],
-          port: 44444,
+          port: parseInt(process.env['WEBRTC_SERVER_TCP_PORT'] ?? '44444'),
           sendBufferSize: undefined,
           recvBufferSize: undefined,
         },

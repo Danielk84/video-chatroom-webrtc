@@ -1,3 +1,4 @@
+import { loadEnvFile } from 'node:process';
 import { NestFactory } from '@nestjs/core';
 import { ConsoleLogger } from '@nestjs/common';
 import { NodeAdapter, type NestNodeApplication } from '@nestjs/platform-node';
@@ -12,17 +13,18 @@ class M {
 
   static async bootstrap() {
     await M.init();
-
     await M.app.listen(config.port);
   }
 
   private static async init() {
+    loadEnvFile();
     const app = await NestFactory.create<NestNodeApplication>(AppModule, new NodeAdapter(), {
       logger: new ConsoleLogger(),
       routeConflictPolicy: {
         duplicate: 'error',
         shadow: 'error',
       },
+      httpsOptions: config.httpsOptions,
     });
     app.useWebSocketAdapter(
       new IoAdapter(M.app, {
@@ -30,7 +32,6 @@ class M {
         maxWaitingMessages: 1000,
       }),
     );
-
     M.app = app;
     await M.setMiddlewares();
   }
