@@ -1,5 +1,11 @@
 import io from 'socket.io';
-import { Injectable, Logger, OnModuleInit, OnModuleDestroy, HttpStatus } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  type OnModuleInit,
+  type OnModuleDestroy,
+  HttpStatus,
+} from '@nestjs/common';
 import { AwaitQueue } from 'awaitqueue';
 import * as mediasoup from 'mediasoup';
 import type { types as mediasoupTypes } from 'mediasoup';

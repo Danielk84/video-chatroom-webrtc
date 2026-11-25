@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 
 import * as c from '@/healthcheck/controller.js';
 
@@ -13,6 +13,12 @@ import * as c from '@/healthcheck/controller.js';
         },
       ],
     }),
+  ],
+  providers: [
+    {
+      provide: 'APP_GUARD',
+      useClass: ThrottlerGuard,
+    },
   ],
   controllers: [c.HealthcheckController],
 })

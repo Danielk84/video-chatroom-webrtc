@@ -1,25 +1,33 @@
 import crypto from 'node:crypto';
 import io from 'socket.io';
-import { HttpStatus, Logger } from '@nestjs/common';
+import { HttpStatus, Logger, UsePipes, ValidationPipe } from '@nestjs/common';
 import {
   WebSocketGateway,
   SubscribeMessage,
   MessageBody,
   ConnectedSocket,
   WebSocketServer,
+  WsException,
   Ack,
 } from '@nestjs/websockets';
 
 import config from '@/config.js';
 import SFUService from '@/signaling/provider.js';
+import { SignalingError } from '@/signaling/errors.js';
+import { CreateRoomDto, JoinRoomDto, AcceptNewUserDto } from '@/signaling/validator.js';
 import type * as signalingTypes from '@/signaling/types.js';
 import type * as signalingRes from '@/signaling/res.js';
-import { SignalingError } from './errors.js';
 
 @WebSocketGateway({
   namespace: 'signaling',
   cors: config.cors,
 })
+@UsePipes(
+  new ValidationPipe({
+    transform: true,
+    exceptionFactory: (errors) => new WsException(errors),
+  }),
+)
 export class SignalingGateway {
   @WebSocketServer()
   server: io.Server;
@@ -30,11 +38,7 @@ export class SignalingGateway {
 
   @SubscribeMessage('get-or-create-room')
   async handleEvent(
-    @MessageBody() data: {
-      consumerReplicas: number;
-      maxRoomDurationSec: number;
-      usePipeTransports: boolean;
-    },
+    @MessageBody() data: CreateRoomDto,
     @ConnectedSocket() client: io.Socket,
     @Ack() ack: (
       response: signalingRes.SocketResponseDTO<{ roomID: signalingTypes.RoomID }>,
@@ -69,7 +73,7 @@ export class SignalingGateway {
 
   @SubscribeMessage('join-room')
   async joinRoom(
-    @MessageBody() data: { roomID: string },
+    @MessageBody() data: JoinRoomDto,
     @ConnectedSocket() client: io.Socket,
     @Ack() ack: (response: string) => void,
   ) {
@@ -93,14 +97,7 @@ export class SignalingGateway {
   }
 
   @SubscribeMessage('accept-new-user')
-  async acceptNewUser(
-    @MessageBody() data: {
-      roomID: string;
-      peerID: signalingTypes.PeerID;
-      status: 'reject' | 'accept';
-    },
-    @ConnectedSocket() client: io.Socket,
-  ) {
+  async acceptNewUser(@MessageBody() data: AcceptNewUserDto, @ConnectedSocket() client: io.Socket) {
     try {
       const room = await this.sfuService.getRoom(data.roomID);
       switch (data.status) {
