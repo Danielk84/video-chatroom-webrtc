@@ -1,0 +1,34 @@
+.c-flex-all-center {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.c-floating-window {
+  --bb: blur(8px);
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  -webkit-backdrop-filter: var(--bb);
+  backdrop-filter: var(--bb);
+}
+
+.c-floating-box {
+  --bb: blur(24px);
+  width: fit-content;
+  max-width: 90%;
+  height: fit-content;
+  max-width: 90%;
+  border: 2px solid var(--color-sol-0);
+  border-radius: 24px;
+  padding: 12px;
+  background: var(--color-sol-7);
+  -webkit-backdrop-filter: var(--bb);
+  backdrop-filter: var(--bb);
+}

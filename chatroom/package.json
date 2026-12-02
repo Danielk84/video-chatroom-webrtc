@@ -1,0 +1,27 @@
+{
+  "name": "chatroom",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "clsx": "^2.1.1",
+    "mediasoup-client": "^3.26.0",
+    "next": "^16",
+    "react": "^19",
+    "react-dom": "^19",
+    "socket.io-client": "^4",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "babel-plugin-react-compiler": "1.0.0",
+    "typescript": "^7"
+  },
+  "packageManager": "pnpm@12.18.0"
+}

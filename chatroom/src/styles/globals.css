@@ -1,0 +1,46 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  background: none;
+  border: none;
+  width: fit-content;
+  height: fit-content;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+button,
+select {
+  cursor: pointer;
+}
+
+button:hover,
+select:hover {
+  filter: brightness(80%);
+}
+
+:root {
+  --color-sol-0: #222222;
+  --color-sol-1: #002b36;
+  --color-sol-2: #073642;
+  --color-sol-3: #eaeaea;
+  --color-sol-4: #dc322f;
+  --color-sol-5: #2aa198;
+  --color-sol-6: #b58900;
+  --color-sol-7: #02242d;
+}

@@ -1,0 +1,7 @@
+.base-bg {
+  width: 100vw;
+  min-height: 100vh;
+  color: var(--color-sol-3);
+  box-sizing: border-box;
+  background: radial-gradient(var(--color-sol-1), var(--color-sol-2));
+}

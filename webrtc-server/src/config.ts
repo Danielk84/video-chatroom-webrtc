@@ -42,9 +42,7 @@ function parseEnvList(key: string): string[] {
   if (value === undefined) {
     throw new Error(`undefined value for key=${key}`);
   }
-  return value
-    .split(',')
-    .map((value) => value.trim());
+  return value.split(',').map((value) => value.trim());
 }
 
 const config: ConfigType = {
@@ -73,7 +71,8 @@ const config: ConfigType = {
     workerPool: parseInt(process.env['SFU_WORKER_POOL'] ?? '1'),
     maxPeerJoinTimerSec: parseInt(process.env['SFU_PEER_JOIN_TIMER_SEC'] ?? '10'),
     workerSettings: {
-      logLevel: (process.env['WORKER_SETTINGS_LOGLEVEL'] ?? 'warn') as mediasoupTypes.WorkerLogLevel,
+      logLevel: (process.env['WORKER_SETTINGS_LOGLEVEL'] ??
+        'warn') as mediasoupTypes.WorkerLogLevel,
       logTags: parseEnvList('WORKER_SETTINGS_LOGTAGS') as mediasoupTypes.WorkerLogTag[],
     },
     webRtcServerOptions: {
