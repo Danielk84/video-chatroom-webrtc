@@ -1,0 +1,5 @@
+.floating-box-nav-bar {
+  width: 100%;
+  height: fit-content;
+  display: flex;
+}

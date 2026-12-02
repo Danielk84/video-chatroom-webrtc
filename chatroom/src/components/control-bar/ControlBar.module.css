@@ -1,0 +1,28 @@
+.control-bar-box {
+  --p: 10px;
+  width: 100%;
+  height: 85px;
+  overflow: hidden;
+  padding-left: var(--p);
+  padding-right: var(--p);
+  position: absolute;
+  bottom: 0;
+  inset-inline: 0;
+}
+
+.control-bar-content {
+  flex-direction: row;
+  gap: 30px;
+  height: 100%;
+}
+
+.control-bar {
+  --r: 32px;
+  padding: 1em 1.5em;
+  border-top-left-radius: var(--r);
+  border-top-right-radius: var(--r);
+  width: 100%;
+  justify-content: space-between;
+  z-index: 50;
+  background-color: var(--color-sol-0);
+}

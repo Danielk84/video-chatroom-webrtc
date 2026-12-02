@@ -1,0 +1,24 @@
+.connection-status {
+  border-radius: 24px;
+  padding: 0.5em 1em;
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.connected {
+  background-color: var(--color-sol-5);
+  color: var(--color-sol-0);
+}
+
+.disconnect {
+  background-color: var(--color-sol-4);
+  color: var(--color-sol-3);
+}
+
+.connecting {
+  background-color: var(--color-sol-6);
+  color: var(--color-sol-3);
+}
