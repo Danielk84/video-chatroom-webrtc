@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import io from 'socket.io';
+import type { Server, Socket } from 'socket.io';
 import { HttpStatus, Logger } from '@nestjs/common';
 import type { types as mediasoupTypes } from 'mediasoup';
 import { AwaitQueue } from 'awaitqueue';
@@ -9,9 +9,12 @@ import Peer from '@/signaling/peer.js';
 import { SignalingError } from '@/signaling/errors.js';
 import type * as signalingTypes from '@/signaling/types.js';
 
+const MAX_ROOM_PEERS = 100;
+const MAX_JOINING_PEERS = 50;
+
 type RoomCreateOptions = {
   roomID: signalingTypes.RoomID;
-  socketServer: io.Server;
+  socketServer: Server;
   admin: Peer;
   consumerReplicas: number;
   usePipeTransports: boolean;
@@ -39,7 +42,7 @@ export default class Room extends EventEmitter<RoomEvents> {
   private closed: boolean = false;
 
   private roomID: signalingTypes.RoomID;
-  private socketServer: io.Server;
+  private socketServer: Server;
   public admin: Peer;
   private consumerReplicas: number;
   private usePipeTransports: boolean;
@@ -115,17 +118,18 @@ export default class Room extends EventEmitter<RoomEvents> {
     this.audioLevelObserver = audioLevelObserver;
     this.activeSpeakerObserver = activeSpeakerObserver;
     this.createdAt = new Date();
+    this.admin.markAsAdmin();
     if (maxRoomDurationSec > 0) {
-      this.log.debug('creating unlimited room', { roomID });
-    } else {
       this.roomLimiterTimer = setTimeout(() => {
         this.log.debug('closing time limited room', { roomID });
         this.broadcastMsg('notification', {
           method: 'msg',
-          data: 'the room`s maximum time has been exeeded',
+          data: 'the room maximum duration has been exceeded',
         });
         this.close();
       }, maxRoomDurationSec * 1000);
+    } else {
+      this.log.debug('creating unlimited room', { roomID });
     }
     this.handleProducerRouter();
     this.handleConsumerRouter();
@@ -134,52 +138,74 @@ export default class Room extends EventEmitter<RoomEvents> {
     this.handleAudioLevelObserver();
     this.handleActiveSpeakerObserver();
     this.handlePeer(this.admin);
-    this.addPeer(this.admin).catch((error) => {
-      throw error;
+    this.addPeer(this.admin).catch((error: unknown) => {
+      this.log.error('failed to add the room admin', { roomID: this.roomID, error });
+      this.close();
     });
   }
 
-  addJoiningPeer(client: io.Socket): void {
+  addJoiningPeer(
+    client: Socket,
+    info?: { displayName?: string; device?: signalingTypes.PeerDevice },
+  ): Peer {
     if (
       this.getPeerIDFromJoiningPeer(client) !== undefined ||
       this.getPeerIDFromPeer(client) !== undefined
     ) {
       throw new SignalingError(
         'peerID already exists in room and joining queue',
-        HttpStatus.NOT_FOUND,
+        HttpStatus.CONFLICT,
+      );
+    }
+    if (this.closed) {
+      throw new SignalingError('room is closed', HttpStatus.GONE);
+    }
+    if (this.peers.size >= MAX_ROOM_PEERS) {
+      throw new SignalingError('the room is full', HttpStatus.TOO_MANY_REQUESTS);
+    }
+    if (this.joiningPeers.size >= MAX_JOINING_PEERS) {
+      throw new SignalingError(
+        'too many pending join requests, please try again later',
+        HttpStatus.TOO_MANY_REQUESTS,
       );
     }
     const peer = new Peer(client);
     this.log.debug('addJoiningPeer()', { peerID: peer.id });
+    this.joiningPeers.set(peer.id, peer);
     this.handlePeer(peer);
-    void this.queueTasks.push(async () => {
-      this.joiningPeers.set(peer.id, peer);
+    this.enqueue(async () => {
       this.admin.acceptDTO('new-user', {
         status: 'OK',
         data: {
           peerID: peer.id,
+          displayName: info?.displayName?.trim() || undefined,
+          device: info?.device,
         },
       });
     });
+    return peer;
   }
 
-  acceptPeer(peerID: signalingTypes.PeerID, client: io.Socket): void {
+  acceptPeer(peerID: signalingTypes.PeerID, client: Socket): void {
     if (!this.isAdmin(client)) {
       throw new SignalingError('not permitted operation', HttpStatus.FORBIDDEN);
     }
     if (!this.joiningPeers.has(peerID)) {
       throw new SignalingError('PeerID not found', HttpStatus.NOT_FOUND);
     }
-    void this.queueTasks.push(async () => {
-      this.log.debug('acceptPeer()', { accpeted_peerID: peerID, client_peerID: this.admin.id });
-      const peer = this.joiningPeers.get(peerID) as Peer;
-      peer.notify('accept-join', 'accepted joining');
+    this.enqueue(async () => {
+      this.log.debug('acceptPeer()', { accepted_peerID: peerID, client_peerID: this.admin.id });
+      const peer = this.joiningPeers.get(peerID);
+      if (!peer) {
+        throw new SignalingError('PeerID not found', HttpStatus.NOT_FOUND);
+      }
       this.joiningPeers.delete(peerID);
       await this.addPeer(peer);
+      peer.notify('accept-join', 'accepted joining');
     });
   }
 
-  rejectPeer(peerID: signalingTypes.PeerID, client: io.Socket): void {
+  rejectPeer(peerID: signalingTypes.PeerID, client: Socket): void {
     if (!this.isAdmin(client)) {
       throw new SignalingError('not permitted operation', HttpStatus.FORBIDDEN);
     }
@@ -187,9 +213,11 @@ export default class Room extends EventEmitter<RoomEvents> {
       throw new SignalingError('PeerID not found', HttpStatus.NOT_FOUND);
     }
     const peer = this.joiningPeers.get(peerID);
-    peer?.notify('not-joined', { msg: 'joining request rejected' });
     this.joiningPeers.delete(peerID);
-    peer?.close();
+    if (peer) {
+      peer.notify('not-joined', { msg: 'joining request rejected' });
+      peer.close();
+    }
   }
 
   private async addPeer(peer: Peer): Promise<void> {
@@ -200,37 +228,64 @@ export default class Room extends EventEmitter<RoomEvents> {
     await peer.client.join(this.roomID);
   }
 
-  removePeer(peerID: signalingTypes.PeerID, client: io.Socket): void {
-    void this.queueTasks.push(async () => {
-      const issuerID = this.getPeerIDFromPeer(client);
-      if (issuerID === undefined) {
-        throw new SignalingError('user not registerd in room', HttpStatus.FORBIDDEN);
-      }
-      this.log.debug('removePeer()', { accpeted_peerID: peerID, client_peerID: issuerID });
-      if (!this.isAdmin(issuerID) && peerID !== issuerID) {
-        this.log.warn('not admin user try to remove other pairs', {
-          ip: client.handshake.address,
-        });
-        return;
-      }
-      let peer = this.peers.get(peerID);
-      if (peer === undefined) {
-        throw new SignalingError('peerID does not exists', HttpStatus.NOT_FOUND);
-      }
-      this.peers.delete(peerID);
+  removePeer(peerID: signalingTypes.PeerID, client: Socket, reason?: string): void {
+    const issuerID = this.getPeerIDFromPeer(client);
+    if (issuerID === undefined) {
+      throw new SignalingError('user not registered in room', HttpStatus.FORBIDDEN);
+    }
+    if (!this.isAdmin(issuerID) && peerID !== issuerID) {
+      this.log.warn('non-admin user tried to remove another peer', {
+        ip: client.handshake.address,
+      });
+      throw new SignalingError('not permitted operation', HttpStatus.FORBIDDEN);
+    }
+    const peer = this.peers.get(peerID);
+    if (peer === undefined) {
+      throw new SignalingError('peerID does not exist', HttpStatus.NOT_FOUND);
+    }
+    this.peers.delete(peerID);
+    peer.notify('removed-from-room', { msg: reason ?? 'you were removed from the room' });
+    this.enqueue(async () => {
+      this.log.debug('removePeer()', { removedPeerID: peerID, clientPeerID: issuerID });
       await peer.client.leave(this.roomID);
-      peer.client.disconnect(true);
+      peer.close();
     });
   }
 
+  async setPeerMedia(
+    peerID: signalingTypes.PeerID,
+    source: signalingTypes.MediaSource,
+    enabled: boolean,
+    client: Socket,
+  ): Promise<void> {
+    if (!this.isAdmin(client)) {
+      throw new SignalingError('not permitted operation', HttpStatus.FORBIDDEN);
+    }
+    const peer = this.peers.get(peerID);
+    if (peer === undefined) {
+      throw new SignalingError('peerID does not exist', HttpStatus.NOT_FOUND);
+    }
+    await peer.setMediaEnabled(source, enabled);
+  }
+
   broadcastMsg<T>(ev: string, msg: T): void {
-    void this.queueTasks.push(async () => {
+    this.enqueue(() => {
       this.log.debug('broadcastMsg()', { ev });
       this.socketServer.to(this.roomID).emit(ev, msg);
     });
   }
 
-  private isAdmin(issue: signalingTypes.PeerID | io.Socket): boolean {
+  private enqueue(task: () => Promise<void> | void): void {
+    void this.queueTasks.push(task).catch((error: unknown) => {
+      if (error instanceof SignalingError) {
+        this.log.warn('room task failed', { roomID: this.roomID, error: error.message });
+        return;
+      }
+      this.log.error('room task failed', { roomID: this.roomID, error });
+    });
+  }
+
+  private isAdmin(issue: signalingTypes.PeerID | Socket): boolean {
     if (typeof issue === 'string') {
       return this.admin.id === issue;
     }
@@ -259,8 +314,8 @@ export default class Room extends EventEmitter<RoomEvents> {
   }
 
   private handleConsumerWebRtcServer(): void {
-    this.producerWebRtcServer.observer.on('close', () => {
-      this.log.debug('producerWebRtcServer.observer.on::close');
+    this.consumerWebRtcServer.observer.on('close', () => {
+      this.log.debug('consumerWebRtcServer.observer.on::close');
       this.close();
     });
   }
@@ -295,7 +350,7 @@ export default class Room extends EventEmitter<RoomEvents> {
     this.activeSpeakerObserver.on('dominantspeaker', ({ producer }) => {
       const { peerID } = producer.appData as signalingTypes.RelationAppData;
       this.broadcastMsg('notification', {
-        mwthod: 'activeSpeaker',
+        method: 'activeSpeaker',
         data: { peerID },
       });
     });
@@ -316,15 +371,27 @@ export default class Room extends EventEmitter<RoomEvents> {
 
   private handlePeer(peer: Peer): void {
     peer.on('closed', () => {
-      void this.queueTasks.push(() => {
+      this.enqueue(() => {
         this.log.debug('peer.on::close', { peerID: peer.id });
-        this.joiningPeers.delete(peer.id);
+        const wasJoining = this.joiningPeers.delete(peer.id);
         this.peers.delete(peer.id);
+        if (wasJoining && this.admin.id !== peer.id) {
+          this.admin.notify('peerClosed', { peerID: peer.id });
+        }
+        if (this.admin.id === peer.id) {
+          this.log.debug('room admin left, closing room', { roomID: this.roomID });
+          this.broadcastMsg('notification', {
+            method: 'msg',
+            data: 'the room host left, closing the room',
+          });
+          this.close();
+          return;
+        }
         this.mayClose();
       });
     });
     peer.on('joined', (callback) => {
-      void this.queueTasks.push(() => {
+      this.enqueue(() => {
         this.log.debug('peer.on::joined', { peerID: peer.id });
         const otherPeers = this.getOtherPeers(peer);
         callback(
@@ -500,13 +567,19 @@ export default class Room extends EventEmitter<RoomEvents> {
         });
       }
     });
+    peer.on('media-state-changed', () => {
+      this.broadcastMsg('notification', {
+        method: 'peerMediaChanged',
+        data: { peerID: peer.id, media: peer.getMediaState() },
+      });
+    });
   }
 
   private getOtherPeers(excludedPeer: Peer): Peer[] {
-    return Array.from(this.peers.values()).filter((peer) => peer !== excludedPeer);
+    return Array.from(this.peers.values()).filter((peer) => peer !== excludedPeer && peer.isJoined);
   }
 
-  getPeerIDFromPeer(client: io.Socket): signalingTypes.PeerID | undefined {
+  getPeerIDFromPeer(client: Socket): signalingTypes.PeerID | undefined {
     for (const [peerID, peer] of this.peers) {
       if (client === peer.client) {
         return peerID;
@@ -515,7 +588,7 @@ export default class Room extends EventEmitter<RoomEvents> {
     return undefined;
   }
 
-  getPeerIDFromJoiningPeer(client: io.Socket): signalingTypes.PeerID | undefined {
+  getPeerIDFromJoiningPeer(client: Socket): signalingTypes.PeerID | undefined {
     for (const [peerID, peer] of this.joiningPeers) {
       if (client === peer.client) {
         return peerID;
@@ -539,7 +612,7 @@ export default class Room extends EventEmitter<RoomEvents> {
   }
 
   private get allPeers(): Peer[] {
-    return Array.from(this.peers.values());
+    return Array.from(this.peers.values()).filter((peer) => peer.isJoined);
   }
 
   private mayClose(): void {
@@ -555,21 +628,18 @@ export default class Room extends EventEmitter<RoomEvents> {
     if (this.closed) {
       return;
     }
-    void this.queueTasks.push(async () => {
+    this.closed = true;
+    this.enqueue(async () => {
       const msg = 'room is closing';
+      this.log.debug('closing room', { roomID: this.id });
       for (const peer of this.joiningPeers.values()) {
         peer.notify('msg', msg);
+        peer.close();
       }
-      this.broadcastMsg('notification', {
+      this.socketServer.to(this.roomID).emit('notification', {
         method: 'msg',
         data: msg,
       });
-    });
-    void this.queueTasks.push(async () => {
-      this.log.debug('closing room', { roomID: this.id });
-      for (const peer of this.joiningPeers.values()) {
-        peer.close();
-      }
       for (const peer of this.peers.values()) {
         peer.close();
       }

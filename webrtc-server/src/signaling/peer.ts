@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { randomUUIDv7 } from 'node:crypto';
-import io from 'socket.io';
+import type { Socket } from 'socket.io';
 import { HttpStatus, Logger } from '@nestjs/common';
 import * as mediasoup from 'mediasoup';
 import type { types as mediasoupTypes } from 'mediasoup';
@@ -10,6 +10,18 @@ import { SignalingError } from './errors.js';
 import type * as signalingTypes from '@/signaling/types.js';
 import type * as signalingRes from '@/signaling/res.js';
 import type * as signalingReq from '@/signaling/req.js';
+
+const browserFlags = [
+  'chrome',
+  'firefox',
+  'safari',
+  'opera',
+  'edge',
+  'aiortc',
+  'ffmpeg',
+  'gstreamer',
+  'unknown',
+];
 
 type PeerEvents = {
   closed: [];
@@ -40,6 +52,7 @@ type PeerEvents = {
     callback: (canConsume: boolean) => void,
   ];
   'display-name-changed': [{ displayName: string; oldDisplayName: string }];
+  'media-state-changed': [];
   'stop-network-throttle': [
     {
       secret: string;
@@ -56,6 +69,8 @@ export default class Peer extends EventEmitter<PeerEvents> {
   private displayName: string;
   private device: signalingTypes.PeerDevice;
   private rtpCapabilities: mediasoupTypes.RtpCapabilities;
+  private isAdmin: boolean = false;
+  private readonly blockedSources: Set<signalingTypes.MediaSource> = new Set();
   private readonly transports: Map<
     string,
     mediasoupTypes.WebRtcTransport<signalingTypes.TransportAppData>
@@ -76,7 +91,7 @@ export default class Peer extends EventEmitter<PeerEvents> {
 
   private readonly log = new Logger(Peer.name);
 
-  constructor(public readonly client: io.Socket) {
+  constructor(public readonly client: Socket) {
     super();
     this.peerID = randomUUIDv7();
     this.log.debug('constructor', { peerID: this.id });
@@ -108,7 +123,7 @@ export default class Peer extends EventEmitter<PeerEvents> {
         canConsume = _canConsume;
       },
     );
-    if (canConsume === undefined) {
+    if (!canConsume) {
       this.log.debug('cannot consume Producer', {
         producerID: producer.id,
       });
@@ -237,14 +252,19 @@ export default class Peer extends EventEmitter<PeerEvents> {
         await this.handleSocketReq(req);
       } catch (error) {
         if (error instanceof SignalingError) {
-          this.acceptDTO(`${error.getStatusCode}`, {
+          this.acceptDTO(req.method, {
             status: 'ERROR',
             data: undefined,
             error: error.message,
           });
           return;
         }
-        this.acceptDTO('500', {
+        this.log.error('failed to process request', {
+          error,
+          peerID: this.id,
+          method: req.method,
+        });
+        this.acceptDTO(`${HttpStatus.INTERNAL_SERVER_ERROR}`, {
           status: 'ERROR',
           data: undefined,
           error: 'failed to process request',
@@ -257,21 +277,31 @@ export default class Peer extends EventEmitter<PeerEvents> {
     method,
     data,
   }: signalingReq.NotificationRequest): Promise<void> {
+    this.assertJoin();
     this.log.debug('handleNotificationReq', { peerID: this.id, method });
     switch (method) {
       case 'closeProducer': {
         const producer = this.assertAndGetProducer(data.producerID);
         producer.close();
+        this.emit('media-state-changed');
         break;
       }
       case 'pauseProducer': {
         const producer = this.assertAndGetProducer(data.producerID);
         await producer.pause();
+        this.emit('media-state-changed');
         break;
       }
       case 'resumeProducer': {
         const producer = this.assertAndGetProducer(data.producerID);
+        if (this.blockedSources.has(producer.appData.source)) {
+          throw new SignalingError(
+            `the room admin has disabled your ${producer.appData.source}`,
+            HttpStatus.FORBIDDEN,
+          );
+        }
         await producer.resume();
+        this.emit('media-state-changed');
         break;
       }
       case 'pauseConsumer': {
@@ -303,9 +333,14 @@ export default class Peer extends EventEmitter<PeerEvents> {
         break;
       }
       case 'changeDisplayName': {
+        const displayName = data.displayName?.trim();
+        if (!displayName || displayName.length > 64) {
+          throw new SignalingError('invalid display name', HttpStatus.BAD_REQUEST);
+        }
         const old = this.displayName;
+        this.displayName = displayName;
         this.emit('display-name-changed', {
-          displayName: data.displayName,
+          displayName,
           oldDisplayName: old,
         });
         break;
@@ -335,8 +370,27 @@ export default class Peer extends EventEmitter<PeerEvents> {
           throw new SignalingError('user already joined', HttpStatus.NOT_ACCEPTABLE);
         }
         const { displayName, device, rtpCapabilities } = data;
+        const normalizedName = typeof displayName === 'string' ? displayName.trim() : '';
+        if (!normalizedName || normalizedName.length > 64) {
+          throw new SignalingError('invalid display name', HttpStatus.BAD_REQUEST);
+        }
+        if (!rtpCapabilities || typeof rtpCapabilities !== 'object') {
+          throw new SignalingError('invalid rtp capabilities', HttpStatus.BAD_REQUEST);
+        }
+        if (device !== undefined) {
+          if (
+            !device ||
+            typeof device.name !== 'string' ||
+            device.name.length > 120 ||
+            !browserFlags.includes(device.flag) ||
+            (device.version !== undefined &&
+              (typeof device.version !== 'string' || device.version.length > 40))
+          ) {
+            throw new SignalingError('invalid device information', HttpStatus.BAD_REQUEST);
+          }
+        }
         this.joined = true;
-        this.displayName = displayName;
+        this.displayName = normalizedName;
         this.device = device;
         this.rtpCapabilities = rtpCapabilities;
         clearTimeout(this.joinTimer);
@@ -352,7 +406,13 @@ export default class Peer extends EventEmitter<PeerEvents> {
       }
       case 'createWebRtcTransport': {
         const { forceTcp, disableBwe, appData } = data;
-        const { direction } = appData;
+        const direction = appData?.direction;
+        if (direction !== 'producer' && direction !== 'consumer') {
+          throw new SignalingError('invalid transport direction', HttpStatus.BAD_REQUEST);
+        }
+        if (this.findTransportByDirection(direction) !== undefined) {
+          throw new SignalingError(`a ${direction} transport already exists`, HttpStatus.CONFLICT);
+        }
         const transport = await new Promise<
           mediasoupTypes.WebRtcTransport<signalingTypes.TransportAppData>
         >((resolve, reject) => {
@@ -378,6 +438,7 @@ export default class Peer extends EventEmitter<PeerEvents> {
         break;
       }
       case 'connectWebRtcTransport': {
+        this.assertJoin();
         const { transportID, dtlsParameters } = data;
         const transport = this.assertAndGetTransport(transportID);
         await transport.connect({ dtlsParameters });
@@ -388,6 +449,7 @@ export default class Peer extends EventEmitter<PeerEvents> {
         break;
       }
       case 'restartIce': {
+        this.assertJoin();
         const { transportID } = data;
         const transport = this.assertAndGetTransport(transportID);
         const iceParameters = await transport.restartIce();
@@ -400,8 +462,31 @@ export default class Peer extends EventEmitter<PeerEvents> {
       case 'produce': {
         this.assertJoin();
         const { transportID, kind, rtpParameters, appData } = data;
-        const { source } = appData;
+        const source = appData?.source;
+        if (!rtpParameters || typeof rtpParameters !== 'object') {
+          throw new SignalingError('invalid rtp parameters', HttpStatus.BAD_REQUEST);
+        }
         const transport = this.assertAndGetTransport(transportID);
+        if (transport.appData.direction !== 'producer') {
+          throw new SignalingError('not a producer transport', HttpStatus.FORBIDDEN);
+        }
+        if (source !== 'audio' && source !== 'video' && source !== 'screensharing') {
+          throw new SignalingError('invalid media source', HttpStatus.BAD_REQUEST);
+        }
+        if (source === 'audio' && kind !== 'audio') {
+          throw new SignalingError('audio source must be an audio track', HttpStatus.BAD_REQUEST);
+        }
+        if (source !== 'audio' && kind !== 'video') {
+          throw new SignalingError('video source must be a video track', HttpStatus.BAD_REQUEST);
+        }
+        if (this.blockedSources.has(source)) {
+          throw new SignalingError(`the room admin has disabled ${source}`, HttpStatus.FORBIDDEN);
+        }
+        for (const existing of this.producers.values()) {
+          if (!existing.closed && existing.appData.source === source) {
+            throw new SignalingError(`a ${source} producer already exists`, HttpStatus.CONFLICT);
+          }
+        }
         const producer = await transport.produce<signalingTypes.RelationAppData>({
           kind,
           rtpParameters,
@@ -414,6 +499,7 @@ export default class Peer extends EventEmitter<PeerEvents> {
         this.producers.set(producer.id, producer);
         this.handleProducer(producer);
         this.emit('new-producer', { producer });
+        this.emit('media-state-changed');
         this.acceptDTO<signalingRes.SocketRes.Produce>(method, {
           status: 'OK',
           data: {
@@ -425,8 +511,28 @@ export default class Peer extends EventEmitter<PeerEvents> {
       case 'produceData': {
         this.assertJoin();
         const { transportID, label, protocol, sctpStreamParameters, appData } = data;
-        const { channel } = appData;
+        const channel = appData?.channel;
+        if (channel !== 'chat' && channel !== 'bot') {
+          throw new SignalingError('invalid data channel', HttpStatus.BAD_REQUEST);
+        }
+        if (typeof label !== 'string' || label.length > 64) {
+          throw new SignalingError('invalid data channel label', HttpStatus.BAD_REQUEST);
+        }
+        if (typeof protocol !== 'string' || protocol.length > 64) {
+          throw new SignalingError('invalid data channel protocol', HttpStatus.BAD_REQUEST);
+        }
+        for (const existing of this.dataProducers.values()) {
+          if (!existing.closed && existing.appData.channel === channel) {
+            throw new SignalingError(
+              `a ${channel} data producer already exists`,
+              HttpStatus.CONFLICT,
+            );
+          }
+        }
         const transport = this.assertAndGetTransport(transportID);
+        if (transport.appData.direction !== 'producer') {
+          throw new SignalingError('not a producer transport', HttpStatus.FORBIDDEN);
+        }
         const dataProducer = await transport.produceData<signalingTypes.DataChannelAppData>({
           sctpStreamParameters,
           label,
@@ -448,6 +554,7 @@ export default class Peer extends EventEmitter<PeerEvents> {
         break;
       }
       case 'getTransportStats': {
+        this.assertJoin();
         const { transportID } = data;
         const transport = this.assertAndGetTransport(transportID);
         const stats = await transport.getStats();
@@ -460,6 +567,7 @@ export default class Peer extends EventEmitter<PeerEvents> {
         break;
       }
       case 'getProducerStats': {
+        this.assertJoin();
         const { producerID } = data;
         const producer = this.assertAndGetProducer(producerID);
         const stats = await producer.getStats();
@@ -472,6 +580,7 @@ export default class Peer extends EventEmitter<PeerEvents> {
         break;
       }
       case 'getConsumerStats': {
+        this.assertJoin();
         const { consumerID } = data;
         const consumer = this.assertAndGetConsumer(consumerID);
         const stats = await consumer.getStats();
@@ -482,6 +591,7 @@ export default class Peer extends EventEmitter<PeerEvents> {
         break;
       }
       case 'getDataProducerStats': {
+        this.assertJoin();
         const { dataProducerID } = data;
         const dataProducer = this.assertAndGetDataProducer(dataProducerID);
         const stats = await dataProducer.getStats();
@@ -492,6 +602,7 @@ export default class Peer extends EventEmitter<PeerEvents> {
         break;
       }
       case 'getDataConsumerStats': {
+        this.assertJoin();
         const { dataConsumerID } = data;
         const dataConsumer = this.assertAndGetDataConsumer(dataConsumerID);
         const stats = await dataConsumer.getStats();
@@ -502,11 +613,7 @@ export default class Peer extends EventEmitter<PeerEvents> {
         break;
       }
       default: {
-        this.acceptDTO('404', {
-          status: 'ERROR',
-          data: undefined,
-          error: 'requested method not found',
-        });
+        throw new SignalingError('requested method not found', HttpStatus.NOT_FOUND);
       }
     }
   }
@@ -565,6 +672,68 @@ export default class Peer extends EventEmitter<PeerEvents> {
       throw new SignalingError(`DataConsumer '${dataConsumerID}' not found`, HttpStatus.NOT_FOUND);
     }
     return dataConsumer;
+  }
+
+  private findTransportByDirection(
+    direction: signalingTypes.TransportDirection,
+  ): mediasoupTypes.WebRtcTransport<signalingTypes.TransportAppData> | undefined {
+    return Array.from(this.transports.values()).find(
+      (transport) => transport.appData.direction === direction,
+    );
+  }
+
+  markAsAdmin(): void {
+    this.isAdmin = true;
+  }
+
+  getMediaState(): signalingTypes.MediaState {
+    const state: signalingTypes.MediaState = {
+      audio: false,
+      video: false,
+      screensharing: false,
+    };
+    for (const producer of this.producers.values()) {
+      if (producer.closed || producer.paused) {
+        continue;
+      }
+      const { source } = producer.appData;
+      if (source in state) {
+        state[source] = true;
+      }
+    }
+    return state;
+  }
+
+  get isMediaBlocked(): boolean {
+    return this.blockedSources.size > 0;
+  }
+
+  isSourceBlocked(source: signalingTypes.MediaSource): boolean {
+    return this.blockedSources.has(source);
+  }
+
+  async setMediaEnabled(source: signalingTypes.MediaSource, enabled: boolean): Promise<void> {
+    if (enabled) {
+      this.blockedSources.delete(source);
+    } else {
+      this.blockedSources.add(source);
+    }
+    for (const producer of this.producers.values()) {
+      if (producer.appData.source !== source || producer.closed) {
+        continue;
+      }
+      try {
+        if (enabled) {
+          await producer.resume();
+        } else {
+          await producer.pause();
+        }
+      } catch (error) {
+        this.log.warn('failed to change producer state', { error, producerID: producer.id });
+      }
+    }
+    this.notify('mediaControlChanged', { source, enabled });
+    this.emit('media-state-changed');
   }
 
   acceptDTO<T>(method: string, res: signalingRes.SocketResponseDTO<T>): void {
@@ -650,6 +819,7 @@ export default class Peer extends EventEmitter<PeerEvents> {
     producer.observer.on('close', () => {
       this.log.debug('producer.observer.on::close', { peerID: this.id, producerID: producer.id });
       this.producers.delete(producer.id);
+      this.emit('media-state-changed');
     });
     producer.on('score', (score) => {
       this.log.debug('producer.observer.on::score', {
@@ -685,6 +855,14 @@ export default class Peer extends EventEmitter<PeerEvents> {
     return this.displayName;
   }
 
+  get getIsAdmin(): boolean {
+    return this.isAdmin;
+  }
+
+  get isJoined(): boolean {
+    return this.joined;
+  }
+
   private get consumerWebRtcTransport():
     | mediasoupTypes.WebRtcTransport<signalingTypes.TransportAppData>
     | undefined {
@@ -699,7 +877,8 @@ export default class Peer extends EventEmitter<PeerEvents> {
       peerID: this.id,
       displayName: this.displayName!,
       device: this.device,
-      remoteAddress: this.remoteAddress,
+      isAdmin: this.isAdmin,
+      media: this.getMediaState(),
     };
   }
 

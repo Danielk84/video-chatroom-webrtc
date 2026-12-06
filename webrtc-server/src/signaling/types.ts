@@ -54,6 +54,12 @@ export type DataChannelAppData = {
   channel: Channel;
 };
 
+export type MediaState = {
+  audio: boolean;
+  video: boolean;
+  screensharing: boolean;
+};
+
 export type SerializedRoom = {
   roomID: RoomID;
   createdAt: Date;
@@ -66,5 +72,6 @@ export type SerializedPeer = {
   peerID: PeerID;
   displayName: string;
   device: PeerDevice;
-  remoteAddress: string;
+  isAdmin: boolean;
+  media: MediaState;
 };

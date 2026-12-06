@@ -7,7 +7,7 @@ import type { HttpsOptions } from '@nestjs/common/interfaces/external/https-opti
 
 export type ConfigType = {
   port: number;
-  httpsOptions: HttpsOptions;
+  httpsOptions?: HttpsOptions;
   logger: ConsoleLoggerOptions;
   cors: CorsOptions;
   csrf: CsrfProtectionOptions;
@@ -42,15 +42,32 @@ function parseEnvList(key: string): string[] {
   if (value === undefined) {
     throw new Error(`undefined value for key=${key}`);
   }
-  return value.split(',').map((value) => value.trim());
+  return value
+    .split(',')
+    .map((value) => value.trim())
+    .filter((value) => value.length > 0);
+}
+
+function optionalEnv(key: string): string | undefined {
+  const value = process.env[key]?.trim();
+  return value ? value : undefined;
+}
+
+function readHttpsOptions(): HttpsOptions | undefined {
+  const keyPath = process.env['HTTPS_PRIVATE_KEY'] ?? './secrets/private-key.pem';
+  const certPath = process.env['HTTPS_PUBLIC_CERT'] ?? './secrets/public-certificate.pem';
+  if (!fs.existsSync(keyPath) || !fs.existsSync(certPath)) {
+    return undefined;
+  }
+  return {
+    key: fs.readFileSync(keyPath),
+    cert: fs.readFileSync(certPath),
+  };
 }
 
 const config: ConfigType = {
-  port: parseInt(process.env['PORT'] ?? '3000'),
-  httpsOptions: {
-    key: fs.readFileSync(process.env['HTTPS_PRIVATE_KEY'] ?? './secrets/private-key.pem'),
-    cert: fs.readFileSync(process.env['HTTPS_PUBLIC_CERT'] ?? './secrets/public-certificate.pem'),
-  },
+  port: parseInt(process.env['PORT'] ?? '3001'),
+  httpsOptions: readHttpsOptions(),
   logger: {
     json: true,
     colors: false,
@@ -69,7 +86,7 @@ const config: ConfigType = {
   },
   sfuSettings: {
     workerPool: parseInt(process.env['SFU_WORKER_POOL'] ?? '1'),
-    maxPeerJoinTimerSec: parseInt(process.env['SFU_PEER_JOIN_TIMER_SEC'] ?? '10'),
+    maxPeerJoinTimerSec: parseInt(process.env['SFU_PEER_JOIN_TIMER_SEC'] ?? '120'),
     workerSettings: {
       logLevel: (process.env['WORKER_SETTINGS_LOGLEVEL'] ??
         'warn') as mediasoupTypes.WorkerLogLevel,
@@ -80,7 +97,7 @@ const config: ConfigType = {
         {
           protocol: 'udp',
           ip: process.env['MEDIASOUP_LISTEN_IP'] ?? '0.0.0.0',
-          announcedAddress: process.env['MEDIASOUP_ANNOUNCED_ADDRESS'],
+          announcedAddress: optionalEnv('MEDIASOUP_ANNOUNCED_ADDRESS'),
           port: parseInt(process.env['WEBRTC_SERVER_UDP_PORT'] ?? '44444'),
           sendBufferSize: undefined,
           recvBufferSize: undefined,
@@ -88,7 +105,7 @@ const config: ConfigType = {
         {
           protocol: 'tcp',
           ip: process.env['MEDIASOUP_LISTEN_IP'] ?? '0.0.0.0',
-          announcedAddress: process.env['MEDIASOUP_ANNOUNCED_ADDRESS'],
+          announcedAddress: optionalEnv('MEDIASOUP_ANNOUNCED_ADDRESS'),
           port: parseInt(process.env['WEBRTC_SERVER_TCP_PORT'] ?? '44444'),
           sendBufferSize: undefined,
           recvBufferSize: undefined,

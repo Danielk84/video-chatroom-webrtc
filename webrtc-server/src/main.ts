@@ -4,8 +4,13 @@ import { ConsoleLogger } from '@nestjs/common';
 import { NodeAdapter, type NestNodeApplication } from '@nestjs/platform-node';
 import { IoAdapter } from '@nestjs/platform-socket.io';
 
-import config from '@/config.js';
-import { AppModule } from '@/app.module.js';
+try {
+  loadEnvFile();
+} catch {
+  throw new Error('failed to read config file');
+}
+const { default: config } = await import('@/config.js');
+const { AppModule } = await import('@/app.module.js');
 
 // Main class
 class M {
@@ -17,9 +22,8 @@ class M {
   }
 
   private static async init() {
-    loadEnvFile();
     const app = await NestFactory.create<NestNodeApplication>(AppModule, new NodeAdapter(), {
-      logger: new ConsoleLogger(),
+      logger: new ConsoleLogger(config.logger),
       routeConflictPolicy: {
         duplicate: 'error',
         shadow: 'error',
@@ -27,7 +31,7 @@ class M {
       httpsOptions: config.httpsOptions,
     });
     app.useWebSocketAdapter(
-      new IoAdapter(M.app, {
+      new IoAdapter(app, {
         maxConcurrentMessages: 100,
         maxWaitingMessages: 1000,
       }),

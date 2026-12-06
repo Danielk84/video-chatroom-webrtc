@@ -1,4 +1,4 @@
-import io from 'socket.io';
+import type { Server, Socket } from 'socket.io';
 import {
   Injectable,
   Logger,
@@ -21,7 +21,7 @@ import type { WorkersAndWebRTCServers, WorkerAppData, RoomID } from '@/signaling
 export default class SFUService implements OnModuleInit, OnModuleDestroy {
   private workersAndWebRtcServers: WorkersAndWebRTCServers = new Map();
   private nextWorkerIdx: number = 0;
-
+  private readonly clientRooms: WeakMap<Socket, RoomID> = new WeakMap();
   private readonly roomQueues: Map<
     RoomID,
     {
@@ -113,69 +113,101 @@ export default class SFUService implements OnModuleInit, OnModuleDestroy {
     consumerReplicas: number;
     usePipeTransports: boolean;
     maxRoomDurationSec: number;
-    client: io.Socket;
-    socketServer: io.Server;
+    client: Socket;
+    socketServer: Server;
   }): Promise<Room> {
     if (usePipeTransports && config.sfuSettings.workerPool < 2) {
       throw new Error(
         'at least 2 mediasoup Workers are needed to create a Room with usePipeTransports option',
       );
     }
+    this.claimClient(client, roomID);
     let roomData = this.roomQueues.get(roomID);
-    if (roomData !== undefined) {
-      throw new Error('roomID already exists');
-    }
-    roomData = {
-      queue: new AwaitQueue(),
-      room: undefined,
-    };
-    this.roomQueues.set(roomID, roomData);
-    return roomData.queue.push(async () => {
-      if (this.roomQueues.get(roomID) === undefined) {
+    try {
+      if (roomData !== undefined) {
+        throw new Error('roomID already exists');
+      }
+      roomData = {
+        queue: new AwaitQueue(),
+        room: undefined,
+      };
+      this.roomQueues.set(roomID, roomData);
+      const created = roomData.queue.push(async () => {
+	if (roomData === undefined) {
+	  throw new Error('roomData is undefined');
+	}
+        if (this.roomQueues.get(roomID) === undefined) {
+          this.log.debug('createOrGetRoom()', {
+            msg: 'rejecting new room that is bloked due to recent time limit expiration',
+            roomID,
+          });
+          throw new SignalingError(`room with id=${roomID} has been closed`, HttpStatus.FORBIDDEN);
+        }
         this.log.debug('createOrGetRoom()', {
-          msg: 'rejecting new room that is bloked due to recent time limit expiration',
+          msg: 'creating a new room',
           roomID,
+          usePipeTransports,
         });
-        throw new SignalingError(`room with id=${roomID} has been closed`, HttpStatus.FORBIDDEN);
-      }
-      this.log.debug('createOrGetRoom()', {
-        msg: 'creating a new room',
-        roomID,
-        usePipeTransports,
+        const producerWW = this.nextWorkerOrWebRtcServer();
+        if (producerWW === undefined) {
+          throw new Error(`failed to get next producer Worker And WebRtcServer`);
+        }
+        const consumerWW = usePipeTransports ? this.nextWorkerOrWebRtcServer() : producerWW;
+        if (consumerWW === undefined) {
+          throw new Error('failed to get next consumer Worker And WebRtcServer');
+        }
+        const { mediaCodecs } = config.sfuSettings.routerOptions;
+        const producerRouter = await producerWW.worker.createRouter({
+          mediaCodecs,
+        });
+        const consumerRouter = usePipeTransports
+          ? await consumerWW.worker.createRouter({
+              mediaCodecs,
+            })
+          : producerRouter;
+        const room = await Room.create({
+          roomID,
+          socketServer,
+          usePipeTransports,
+          admin: new Peer(client),
+          consumerReplicas,
+          maxRoomDurationSec,
+          producerRouter,
+          consumerRouter,
+          producerWebRtcServer: producerWW.webRtcServer,
+          consumerWebRtcServer: consumerWW.webRtcServer,
+        });
+        this.handleRoom(room);
+	roomData.room = room;
+        return room;
       });
-      const producerWW = this.nextWorkerOrWebRtcServer();
-      if (producerWW === undefined) {
-        throw new Error(`failed to get next producer Worker And WebRtcServer`);
+      return await created;
+    } catch (error) {
+      if (roomData !== undefined && this.roomQueues.get(roomID) === roomData) {
+        this.roomQueues.delete(roomID);
       }
-      const consumerWW = usePipeTransports ? this.nextWorkerOrWebRtcServer() : producerWW;
-      if (consumerWW === undefined) {
-        throw new Error('failed to get next consumer Worker And WebRtcServer');
-      }
-      const { mediaCodecs } = config.sfuSettings.routerOptions;
-      const producerRouter = await producerWW.worker.createRouter({
-        mediaCodecs,
-      });
-      const consumerRouter = usePipeTransports
-        ? await consumerWW.worker.createRouter({
-            mediaCodecs,
-          })
-        : producerRouter;
-      const room = await Room.create({
-        roomID,
-        socketServer,
-        usePipeTransports,
-        admin: new Peer(client),
-        consumerReplicas,
-        maxRoomDurationSec,
-        producerRouter,
-        consumerRouter,
-        producerWebRtcServer: producerWW.webRtcServer,
-        consumerWebRtcServer: consumerWW.webRtcServer,
-      });
-      this.handleRoom(room);
-      roomData.room = room;
-      return room;
-    });
+      this.releaseClient(client, roomID);
+      throw error;
+    }
+  }
+
+  claimClient(client: Socket, roomID: RoomID): void {
+    const currentRoomID = this.clientRooms.get(client);
+    if (currentRoomID !== undefined) {
+      throw new SignalingError(
+        currentRoomID === roomID
+          ? 'you already joined this room'
+          : 'you are already connected to another room',
+        HttpStatus.CONFLICT,
+      );
+    }
+    this.clientRooms.set(client, roomID);
+  }
+
+  releaseClient(client: Socket, roomID: RoomID): void {
+    if (this.clientRooms.get(client) === roomID) {
+      this.clientRooms.delete(client);
+    }
   }
 
   async getRoom(roomID: signalingTypes.RoomID): Promise<Room> {
