@@ -3,28 +3,49 @@
 import { useRef, createContext, useContext, type ReactNode } from 'react';
 import { useStore } from 'zustand';
 
+import RoomClient from '@/app/room/RoomClient';
 import { createRoomClientStore, type RoomClientStore } from '@/stores/RoomClientStore';
+import { useNotificationAPI } from '@/stores/providers/NotificationProvider';
 
-type RoomClientStoreAPI = ReturnType<typeof createRoomClientStore>;
+type RoomClientAPI = ReturnType<typeof createRoomClientStore>;
 
-const RoomClientStoreContext = createContext<RoomClientStoreAPI | undefined>(undefined);
+type RoomClientContextValue = {
+  store: RoomClientAPI;
+  client: RoomClient;
+};
+
+const RoomClientContext = createContext<RoomClientContextValue | undefined>(undefined);
 
 export function RoomClientProvider({ children }: { children: ReactNode }) {
-  const storeRef = useRef<RoomClientStoreAPI>(null);
-  if (storeRef.current === null) {
-    storeRef.current = createRoomClientStore();
+  const notifications = useNotificationAPI();
+  const ref = useRef<RoomClientContextValue | null>(null);
+  if (ref.current === null) {
+    const store = createRoomClientStore();
+    ref.current = {
+      store,
+      client: new RoomClient(store, notifications.getState()),
+    };
   }
-  return (
-    <RoomClientStoreContext.Provider value={storeRef.current}>
-      {children}
-    </RoomClientStoreContext.Provider>
-  );
+  return <RoomClientContext.Provider value={ref.current}>{children}</RoomClientContext.Provider>;
 }
 
-export function useRoomClientStore<T>(selector: (store: RoomClientStore) => T) {
-  const ctx = useContext(RoomClientStoreContext);
+function useRoomClientContext(): RoomClientContextValue {
+  const ctx = useContext(RoomClientContext);
   if (ctx === undefined) {
     throw new Error('invalid room client context');
   }
-  return useStore(ctx, selector);
+  return ctx;
+}
+
+export function useRoomClientStore<T>(selector: (store: RoomClientStore) => T) {
+  const ctx = useRoomClientContext();
+  return useStore(ctx.store, selector);
+}
+
+export function useRoomClient(): RoomClient {
+  return useRoomClientContext().client;
+}
+
+export function useRoomClientStoreApi(): RoomClientAPI {
+  return useRoomClientContext().store;
 }

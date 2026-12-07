@@ -19,10 +19,15 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function useNotificationStore<T>(selector: (store: NotificationStore) => T) {
+export function useNotificationAPI() {
   const ctx = useContext(NotificationContext);
   if (ctx === undefined) {
     throw new Error('invalid notification context');
   }
+  return ctx;
+}
+
+export function useNotificationStore<T>(selector: (store: NotificationStore) => T) {
+  const ctx = useNotificationAPI();
   return useStore(ctx, selector);
 }

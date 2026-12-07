@@ -133,9 +133,9 @@ export default class SFUService implements OnModuleInit, OnModuleDestroy {
       };
       this.roomQueues.set(roomID, roomData);
       const created = roomData.queue.push(async () => {
-	if (roomData === undefined) {
-	  throw new Error('roomData is undefined');
-	}
+        if (roomData === undefined) {
+          throw new Error('roomData is undefined');
+        }
         if (this.roomQueues.get(roomID) === undefined) {
           this.log.debug('createOrGetRoom()', {
             msg: 'rejecting new room that is bloked due to recent time limit expiration',
@@ -178,7 +178,7 @@ export default class SFUService implements OnModuleInit, OnModuleDestroy {
           consumerWebRtcServer: consumerWW.webRtcServer,
         });
         this.handleRoom(room);
-	roomData.room = room;
+        roomData.room = room;
         return room;
       });
       return await created;
