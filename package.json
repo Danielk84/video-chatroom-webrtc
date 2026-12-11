@@ -8,15 +8,20 @@
   "type": "module",
   "main": "index.js",
   "scripts": {
-    "lint": "oxlint --type-aware",
-    "lint:fix": "oxlint --fix --type-aware",
+    "lint": "pnpm lint:oxlint; pnpm lint:css",
+    "lint:oxlint": "oxlint --type-aware",
+    "lint:oxlint:fix": "oxlint --fix --type-aware",
+    "lint:css": "stylelint \"./chatroom/src/**/*.css\"",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check"
   },
+  "packageManager": "pnpm@12.18.0",
   "devDependencies": {
+    "@stylistic/stylelint-plugin": "^6.0.2",
     "oxfmt": "^0.78.0",
     "oxlint": "^1.93.0",
-    "oxlint-tsgolint": "^7.0.2007"
+    "oxlint-tsgolint": "^7.0.2007",
+    "stylelint": "^18.2.0"
   },
   "devEngines": {
     "packageManager": {
@@ -24,6 +29,5 @@
       "version": "12.18.0",
       "onFail": "download"
     }
-  },
-  "packageManager": "pnpm@12.18.0"
+  }
 }

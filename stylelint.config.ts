@@ -1,0 +1,30 @@
+import type { Config } from 'stylelint';
+
+export default {
+  plugins: ['@stylistic/stylelint-plugin'],
+  extends: ['@stylistic/stylelint-plugin/recommended'],
+  rules: {
+    'at-rule-no-deprecated': true,
+    'declaration-property-value-keyword-no-deprecated': true,
+    'media-type-no-deprecated': true,
+    'property-no-deprecated': true,
+    'selector-no-deprecated': true,
+    'no-descending-specificity': true,
+    'declaration-block-no-duplicate-custom-properties': true,
+    'declaration-block-no-duplicate-properties': true,
+    'font-family-no-duplicate-names': true,
+    'keyframe-block-no-duplicate-selectors': true,
+    'no-duplicate-at-import-rules': true,
+    'no-duplicate-selectors': true,
+    'block-no-empty': true,
+    'comment-no-empty': true,
+    'no-empty-source': true,
+    'media-query-no-invalid': true,
+    'no-irregular-whitespace': true,
+    'custom-property-no-missing-var-function': true,
+    'block-no-redundant-nested-style-rules': true,
+    '@stylistic/indentation': 2,
+    '@stylistic/declaration-block-trailing-semicolon': 'always',
+    '@stylistic/declaration-colon-newline-after': null,
+  },
+} as Config;
