@@ -1,0 +1,220 @@
+.page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      70% 50% at 18% 0%,
+      color-mix(in srgb, var(--color-nord-8) 14%, transparent),
+      transparent 65%
+    ),
+    radial-gradient(
+      50% 45% at 100% 10%,
+      color-mix(in srgb, var(--color-nord-15), transparent),
+      transparent 65%
+    ),
+    linear-gradient(150deg, var(--color-nord-0) 0%, var(--color-sol-1) 58%, var(--color-sol-1) 100%);
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex: none;
+  padding: 14px clamp(14px, 2.2vw, 26px);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-nord-6) 7%, transparent);
+  background: color-mix(in srgb, var(--color-sol-1) 50%, transparent);
+  backdrop-filter: blur(14px);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.brand strong {
+  color: var(--color-nord-6);
+  font-size: 15px;
+  letter-spacing: 0.02em;
+}
+
+.brandMark {
+  display: grid;
+  grid-template-columns: repeat(2, 6px);
+  grid-template-rows: repeat(2, 6px);
+  gap: 3px;
+  padding: 7px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--color-nord-6) 10%, transparent);
+  background: color-mix(in srgb, var(--color-nord-6) 6%, transparent);
+}
+
+.brandMark span {
+  border-radius: 2px;
+  background: var(--color-nord-8);
+}
+
+.brandMark span:nth-child(2) {
+  background: var(--color-nord-9);
+}
+
+.brandMark span:nth-child(3) {
+  grid-column: 1 / span 2;
+  background: var(--color-nord-7);
+}
+
+.roomMeta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.roomID {
+  max-width: min(46vw, 360px);
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--color-nord-6) 8%, transparent);
+  background: color-mix(in srgb, var(--color-sol-1) 5%, transparent);
+  color: var(--color-nord-4);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mode {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--color-nord-13) 32%, transparent);
+  background: color-mix(in srgb, var(--color-nord-13) 10%, transparent);
+  color: var(--color-nord-13);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  padding: 16px clamp(14px, 2.2vw, 26px) 0;
+}
+
+.chat {
+  flex: none;
+  width: min(350px, 36vw);
+  min-height: 0;
+  padding-bottom: 104px;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0 0 85px;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--color-sol-1) 55%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.overlayCard {
+  width: min(420px, 100%);
+  padding: 28px;
+  border-radius: 22px;
+  border: 1px solid color-mix(in srgb, var(--color-nord-5) 1%, transparent);
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb var(--color-nord-3) 90%, transparent),
+    color-mix(in srgb, var(--nord-0) 96%, transparent)
+  );
+  box-shadow: 0 30px 80px color-mix(in srgb, var(--color-sol-1) 42%, transparent);
+  text-align: center;
+}
+
+.overlayCard h1 {
+  margin: 0;
+  color: var(--color-nord-6);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.overlayCard p {
+  margin: 12px 0 0;
+  color: var(--color-nord-4);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.overlayActions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.primary,
+.secondary {
+  padding: 11px 18px;
+  border-radius: 11px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.primary {
+  color: var(--color-sol-1);
+  background: linear-gradient(100deg, var(--color-nord-8), var(--color-nord-8-1));
+}
+
+.secondary {
+  color: var(--color-nord-5);
+  border: 1px solid color-mix(in srgb, var(--color-nord-6) 16%, transparent);
+  background: color-mix(in srgb, var(--color-nord-6) 6%, transparent);
+}
+
+.spinner {
+  display: block;
+  width: 36px;
+  height: 36px;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  border: 3px solid color-mix(in srgb, var(--color-nord-8) 20%, transparent);
+  border-top-color: var(--color-nord-8);
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 860px) {
+  .workspace {
+    padding-inline: 8px;
+  }
+
+  .chat {
+    position: absolute;
+    z-index: 55;
+    inset: 60px 10px 92px auto;
+    width: min(340px, calc(100vw - 20px));
+    padding-bottom: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .roomID {
+    display: none;
+  }
+}
