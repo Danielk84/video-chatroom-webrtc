@@ -1,3 +1,5 @@
+'use client';
+
 import { createStore } from 'zustand/vanilla';
 import { persist, createJSONStorage } from 'zustand/middleware';
 
@@ -30,7 +32,7 @@ export function createNotificationStore(initStates: NotificationStates = default
       (set, get) => ({
         ...initStates,
         show(msg, type, duration) {
-          const id = Date.now().toString(36) + Math.random().toString(36).slice(2);
+          const id = crypto.randomUUID();
           const notif = {
             id,
             msg,

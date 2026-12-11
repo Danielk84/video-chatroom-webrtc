@@ -3,11 +3,11 @@
 import { useRef, createContext, useContext, type ReactNode } from 'react';
 import { useStore } from 'zustand';
 
-import RoomClient from '@/app/room/RoomClient';
+import RoomClient from '@/lib/RoomClient';
 import { createRoomClientStore, type RoomClientStore } from '@/stores/RoomClientStore';
 import { useNotificationAPI } from '@/stores/providers/NotificationProvider';
 
-type RoomClientAPI = ReturnType<typeof createRoomClientStore>;
+export type RoomClientAPI = ReturnType<typeof createRoomClientStore>;
 
 type RoomClientContextValue = {
   store: RoomClientAPI;
@@ -24,7 +24,7 @@ export function RoomClientProvider({ children }: { children: ReactNode }) {
     ref.current = {
       store,
       client: new RoomClient(store, notifications.getState()),
-    };
+    } as const;
   }
   return <RoomClientContext.Provider value={ref.current}>{children}</RoomClientContext.Provider>;
 }
@@ -44,8 +44,4 @@ export function useRoomClientStore<T>(selector: (store: RoomClientStore) => T) {
 
 export function useRoomClient(): RoomClient {
   return useRoomClientContext().client;
-}
-
-export function useRoomClientStoreApi(): RoomClientAPI {
-  return useRoomClientContext().store;
 }

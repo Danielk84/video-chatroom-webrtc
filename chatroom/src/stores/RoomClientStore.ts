@@ -1,3 +1,5 @@
+'use client';
+
 import { createStore } from 'zustand/vanilla';
 import { persist, createJSONStorage } from 'zustand/middleware';
 
