@@ -1,0 +1,176 @@
+.tile {
+  position: relative;
+  min-width: 0;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--color-nord-6) 9%, transparent);
+  background:
+    radial-gradient(
+      80% 80% at 50% 20%,
+      color-mix(in srgb, var(--color-nord-10) 22%, transparent),
+      transparent 70%
+    ),
+    var(--color-sol-1);
+  box-shadow: 0 18px 50px color-mix(in srgb, var(--color-sol-1) 24%, transparent);
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.tile::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-nord-6) 2%, transparent);
+}
+
+.speaking {
+  border-color: color-mix(in srgb, var(--color-nord-14) 75%, transparent);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--color-nord-14) 16%, transparent),
+    0 18px 50px color-mix(in srgb, var(--color-sol-1) 28%, transparent);
+}
+
+.screen {
+  grid-column: 1 / -1;
+  aspect-ratio: 16 / 9;
+  border-color: color-mix(in srgb, var(--color-nord-8) 35%, transparent);
+}
+
+.video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.mirror {
+  transform: scaleX(-1);
+}
+
+.hidden {
+  opacity: 0;
+}
+
+.placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background:
+    radial-gradient(
+      60% 60% at 50% 35%,
+      color-mix(in srgb, var(--color-nord-7) 16%),
+      transparent 70%
+    ),
+    var(--color-sol-1);
+}
+
+.localPlaceholder {
+  background:
+    radial-gradient(
+      60% 60% at 50% 35%,
+      color-mix(in srgb, var(--color-nord-15) 14%, transparent),
+      transparent 70%
+    ),
+    var(--color-sol-1);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: clamp(54px, 16%, 92px);
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--color-nord-6) 16%, transparent);
+  background: color-mix(in srgb, var(--color-nord-6) 8%, transparent);
+  color: var(--color-nord-6);
+  font-size: clamp(18px, 2.5vw, 28px);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+
+.placeholderLabel {
+  color: var(--color-nord-4);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+.meta {
+  position: absolute;
+  inset-inline: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-sol-1) 66%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-nord-6) 8%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.nameText {
+  color: var(--color-nord-6);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.adminBadge,
+.selfBadge {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.adminBadge {
+  color: var(--color-nord-13);
+  border: 1px solid color-mix(in srgb, var(--color-nord-13) 40%, transparent);
+  background: color-mix(in srgb, var(--color-nord-13) 12%, transparent);
+}
+
+.selfBadge {
+  color: var(--color-nord-8);
+  border: 1px solid color-mix(in srgb, var(--color-nord-8) 35%, transparent);
+  background: color-mix(in srgb, var(--color-nord-8) 10%, transparent);
+}
+
+.badges {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+
+.badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-nord-14);
+  background: color-mix(in srgb, var(--color-nord-14) 14%, transparent);
+}
+
+.badgeOff {
+  color: var(--color-nord-11);
+  background: color-mix(in srgb, var(--color-nord-11) 16%, transparent);
+}

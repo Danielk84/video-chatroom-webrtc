@@ -35,7 +35,7 @@
   border-bottom-width: var(--bb);
   border-left-width: 0;
   border-right-width: 0;
-  background: var(--color-sol-7);
+  background: var(--color-nord-1);
 }
 
 .notification-container-header {
@@ -48,7 +48,7 @@
   padding: 1px;
   border-bottom-style: solid;
   border-bottom-width: 0.5px;
-  border-bottom-color: var(--color-sol-3);
+  border-bottom-color: var(--color-nord-6);
 }
 
 .notification-container-content {
@@ -58,29 +58,29 @@
   height: 100%;
   text-overflow: ellipsis;
   word-break: break-all;
-  color: var(--color-sol-3);
+  color: var(--color-nord-6);
 }
 
 .notify-success {
-  --c: var(--color-sol-5);
+  --c: var(--color-nord-14);
   border-color: var(--c);
   color: var(--c);
 }
 
 .notify-info {
-  --c: var(--color-sol-3);
+  --c: var(--color-nord-6);
   border-color: var(--c);
   color: var(--c);
 }
 
 .notify-warn {
-  --c: var(--color-sol-6);
+  --c: var(--color-nord-13);
   border-color: var(--c);
   color: var(--c);
 }
 
 .notify-error {
-  --c: var(--color-sol-4);
+  --c: var(--color-nord-11);
   border-color: var(--c);
   color: var(--c);
 }

@@ -52,7 +52,7 @@ export default function NotificationContainer() {
                   store.remove(value.id);
                 }}
               >
-                <IconStyle strokeColor={'--color-sol-3'}>
+                <IconStyle strokeColor={'--color-nord-6'}>
                   <icons.controlBar.closeMenu />
                 </IconStyle>
               </button>
