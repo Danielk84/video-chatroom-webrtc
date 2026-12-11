@@ -166,6 +166,12 @@ importers:
 
   .:
     dependencies:
+      '@next/env':
+        specifier: ^16.5.1
+        version: 16.5.1
+      '@zanreal/nemo':
+        specifier: ^3.0.2
+        version: 3.0.2(next@16.4.6(@types/node@20.19.43)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
@@ -394,6 +400,9 @@ packages:
   '@next/env@16.4.6':
     resolution: {integrity: sha512-SunBjJ6t+oBtecS3dTjdVuMhUogP5wD/vrGL5EVuQYM1iS4O5ilL51HkiJ3sPjMzRHiCChvr4dbaSJbR7F3lxA==}
 
+  '@next/env@16.5.1':
+    resolution: {integrity: sha512-D1m3eyvnEKz7i2HtYrcghprEvR5WGLI1AfVaWRmJzdWy2glqibp9r03UGhdqyR5XVKmLVvn7eABIvDDe622CgA==}
+
   '@next/swc-darwin-arm64@16.4.6':
     resolution: {integrity: sha512-kJ4VVZkley17xKaJx72QN2IBqjrj7zenCQZaUF0l9ShS/1Mt2kW4+Z5KGG6vgr3L/J562xTOizVyM1iA/u5nlg==}
     engines: {node: '>= 10'}
@@ -592,6 +601,11 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@zanreal/nemo@3.0.2':
+    resolution: {integrity: sha512-8yGJSUt8Ak0sFzGaKemh4a15OLP1nVpMfYKQa+fV2MRDvgejJnKUevSNiszWcAySQvoSEj9x60mKgWEfi4ieQg==}
+    peerDependencies:
+      next: '>=13.0.0'
+
   awaitqueue@3.3.1:
     resolution: {integrity: sha512-kzMN6Bdfalok/JWZvwDfI704cIyCvHDi6Ez/bApGzNPjGHQhwJ07DzGd3DDzeXH2fjr9P5g8paESFUvYnbs7rA==}
     engines: {node: '>=22'}
@@ -681,6 +695,9 @@ packages:
         optional: true
       sass:
         optional: true
+
+  path-to-regexp@6.3.0:
+    resolution: {integrity: sha512-Yhpw4T9C6hPpgPeA28us07OJeqZ5EzQTkbfwuhsUg0c237RomFoETJgmp2sa3F/41gfLE6G5cqcYwznmeEeOlQ==}
 
   picocolors@1.1.1:
     resolution: {integrity: sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==}
@@ -924,6 +941,8 @@ snapshots:
 
   '@next/env@16.4.6': {}
 
+  '@next/env@16.5.1': {}
+
   '@next/swc-darwin-arm64@16.4.6':
     optional: true
 
@@ -1034,6 +1053,11 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
+  '@zanreal/nemo@3.0.2(next@16.4.6(@types/node@20.19.43)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))':
+    dependencies:
+      next: 16.4.6(@types/node@20.19.43)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      path-to-regexp: 6.3.0
+
   awaitqueue@3.3.1(supports-color@11.0.0):
     dependencies:
       debug: 4.4.3(supports-color@11.0.0)
@@ -1130,6 +1154,8 @@ snapshots:
       - '@babel/core'
       - '@types/node'
       - babel-plugin-macros
+
+  path-to-regexp@6.3.0: {}
 
   picocolors@1.1.1: {}
 
