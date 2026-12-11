@@ -1,0 +1,32 @@
+.stage {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow-y: auto;
+  padding: clamp(14px, 2vw, 26px);
+  padding-bottom: 104px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: clamp(12px, 1.6vw, 20px);
+  align-content: start;
+}
+
+.empty {
+  margin: 18px 4px 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px dashed color-mix(in srgb, var(--color-nord-8) 28%, transparent);
+  background: color-mix(in srgb, var(--color-nord-8) 6%, transparent);
+  color: var(--color-nord-4);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+@media (max-width: 720px) {
+  .stage {
+    padding-inline: 10px;
+  }
+}

@@ -1,0 +1,209 @@
+.menu {
+  width: min(520px, 88vw);
+  max-height: min(78vh, 720px);
+  overflow-y: auto;
+  padding: 4px 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-nord-6) 6%, transparent);
+}
+
+.section h2 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-nord-8);
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sectionHead span {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-nord-7) 12%, transparent);
+  color: var(--color-nord-8);
+  font-size: 11px;
+}
+
+.roomRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.roomRow code {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--color-nord-7) 8%, transparent);
+  background: color-mix(in srgb, var(--color-sol-1) 5%, transparent);
+  color: var(--color-nord-5);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copy,
+.nameForm button {
+  flex: none;
+  padding: 9px 13px;
+  border-radius: 10px;
+  color: var(--color-sol-1);
+  background: var(--color-nord-8);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-nord-4);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.nameForm {
+  display: flex;
+  gap: 8px;
+}
+
+.nameForm input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--color-nord-6) 10%, transparent);
+  background: color-mix(in srgb, var(--color-sol-1) 5%, transparent);
+  color: var(--color-nord-6);
+  font-size: 13px;
+  outline: none;
+}
+
+.nameForm input:focus {
+  border-color: color-mix(in srgb, var(--color-nord-8) 6%);
+}
+
+.wideButton {
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--color-nord-6) 12%, transparent);
+  background: color-mix(in srgb, var(--color-nord-5) 5%, transparent);
+  color: var(--color-nord-5);
+  font-size: 13px;
+  justify-content: flex-start;
+}
+
+.peers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.peers li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--color-nord-4) 7%, transparent);
+  background: color-mix(in srgb, var(--color-nord-6) 35%, transparent);
+}
+
+.peerIdentity {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.peerIdentity strong {
+  color: var(--color-nord-6);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.peerIdentity small {
+  color: var(--color-nord-4);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.peerActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  flex: none;
+}
+
+.peerActions button {
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--color-nord-6) 10%, transparent);
+  background: color-mix(in srgb, var(--color-nord-6) 5%, transparent);
+  color: var(--color-nord-5);
+  font-size: 11px;
+}
+
+.peerActions .danger {
+  color: var(--color-nord-11);
+  border-color: color-mix(in srgb, var(--color-nord-11) 35%);
+  background: color-mix(in srgb, var(--color-nord-11) 10%, transparent);
+}
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dangerWide,
+.leave {
+  width: 100%;
+  padding: 11px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dangerWide {
+  color: var(--color-nord-11);
+  border: 1px solid color-mix(in srgb, var(--color-nord-11) 40%, transparent);
+  background: color-mix(in srgb, var(--color-nord-11) 10%, transparent);
+}
+
+.leave {
+  color: var(--color-sol-1);
+  background: var(--color-nord-4);
+}
+
+.peerActions button:hover,
+.copy:hover,
+.nameForm button:hover,
+.leave:hover,
+.dangerWide:hover {
+  filter: brightness(1.08);
+}
