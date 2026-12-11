@@ -9,16 +9,16 @@
 }
 
 .connected {
-  background-color: var(--color-sol-5);
-  color: var(--color-sol-0);
+  background-color: var(--color-nord-14);
+  color: var(--color-nord-0);
 }
 
 .disconnect {
-  background-color: var(--color-sol-4);
-  color: var(--color-sol-3);
+  background-color: var(--color-nord-11);
+  color: var(--color-nord-6);
 }
 
 .connecting {
-  background-color: var(--color-sol-6);
-  color: var(--color-sol-3);
+  background-color: var(--color-nord-13);
+  color: var(--color-nord-6);
 }

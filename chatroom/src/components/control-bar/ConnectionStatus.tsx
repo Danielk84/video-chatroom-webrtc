@@ -21,8 +21,8 @@ export default function ConnectionStatus({ status }: { status: ConnectionStatusT
           Icon: icons.controlBar.connected,
           bStyle: style['connected'],
           iStyle: {
-            strokeColor: '--color-sol-0',
-            fillColor: '--color-sol-0',
+            strokeColor: '--color-nord-0',
+            fillColor: '--color-nord-0',
           },
         };
       }
@@ -31,17 +31,19 @@ export default function ConnectionStatus({ status }: { status: ConnectionStatusT
           Icon: icons.controlBar.disconnect,
           bStyle: style['disconnect'],
           iStyle: {
-            strokeColor: '--color-sol-3',
-            fillColor: '--color-sol-3',
+            strokeColor: '--color-nord-6',
+            fillColor: '--color-nord-6',
           },
         };
       }
-      case 'in-process': {
+      case 'connecting': {
         return {
           Icon: icons.controlBar.connecting,
           bStyle: style['connecting'],
-          strokeColor: '--color-sol-3',
-          fillColor: '--color-sol-3',
+          iStyle: {
+            strokeColor: '--color-nord-0',
+            fillColor: '--color-nord-0',
+          },
         };
       }
       default: {

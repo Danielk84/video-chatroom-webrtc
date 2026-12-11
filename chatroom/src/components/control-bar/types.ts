@@ -1,1 +1,1 @@
-export type ConnectionStatusType = 'connected' | 'disconnect' | 'in-process';
+export type ConnectionStatusType = 'connected' | 'disconnect' | 'connecting';

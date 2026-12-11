@@ -14,6 +14,8 @@ const icons = {
     connected: dynamic(() => import('@/icons/control-bar/connected-icon')),
     disconnect: dynamic(() => import('@/icons/control-bar/disconnect-icon')),
     exit: dynamic(() => import('@/icons/control-bar/exit-icon')),
+    screenShare: dynamic(() => import('@/icons/control-bar/screen-share-icon')),
+    chat: dynamic(() => import('@/icons/control-bar/chat-icon')),
   },
 } as const;
 
