@@ -1,4 +1,5 @@
 import type { ComponentType, ReactNode } from 'react';
+import type { Metadata } from 'next';
 import localFont from 'next/font/local';
 import clsx from 'clsx';
 
@@ -15,9 +16,15 @@ const Font = localFont({
   preload: false,
 });
 
+export const metadata: Metadata = {
+  title: 'Nordroom · video rooms',
+  description:
+    'A calm video room built on WebRTC and mediasoup. Create a room, share the link and approve who joins.',
+};
+
 const storeProviders: ComponentType<{ children: ReactNode }>[] = [
-  stores.NotificationProvider,
   stores.RoomClientProvider,
+  stores.NotificationProvider,
 ];
 
 function reduceAllProvider(children: ReactNode): ReactNode {
@@ -30,12 +37,10 @@ function reduceAllProvider(children: ReactNode): ReactNode {
   );
 }
 
-export default function RootLayout({ children }: LayoutProps<'/'>) {
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body className={clsx(Font.className, style['base-bg'])}>
-        {reduceAllProvider(children)}
-      </body>
+      <body className={clsx(Font.className, style['base-bg'])}>{reduceAllProvider(children)}</body>
     </html>
   );
 }
