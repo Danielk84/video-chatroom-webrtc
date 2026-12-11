@@ -24,11 +24,10 @@
   width: fit-content;
   max-width: 90%;
   height: fit-content;
-  max-width: 90%;
-  border: 2px solid var(--color-sol-0);
+  border: 2px solid var(--color-nord-0);
   border-radius: 24px;
   padding: 12px;
-  background: var(--color-sol-7);
+  background: var(--color-nord-1);
   -webkit-backdrop-filter: var(--bb);
   backdrop-filter: var(--bb);
 }

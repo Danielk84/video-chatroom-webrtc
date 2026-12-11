@@ -35,12 +35,54 @@ select:hover {
 }
 
 :root {
-  --color-sol-0: #222222;
-  --color-sol-1: #002b36;
-  --color-sol-2: #073642;
-  --color-sol-3: #eaeaea;
-  --color-sol-4: #dc322f;
-  --color-sol-5: #2aa198;
-  --color-sol-6: #b58900;
-  --color-sol-7: #02242d;
+  /* Nord palette */
+  --color-nord-0: #2e3440;
+  --color-nord-1: #3b4252;
+  --color-nord-2: #434c5e;
+  --color-nord-3: #4c566a;
+  --color-nord-4: #d8dee9;
+  --color-nord-5: #e5e9f0;
+  --color-nord-6: #eceff4;
+  --color-nord-7: #8fbcbb;
+  --color-nord-8: #88c0d0;
+  --color-nord-8-1: #9fc4d0;
+  --color-nord-9: #81a1c1;
+  --color-nord-10: #5e81ac;
+  --color-nord-11: #bf616a;
+  --color-nord-12: #d08770;
+  --color-nord-13: #ebcb8b;
+  --color-nord-14: #a3be8c;
+  --color-nord-15: #b48ead;
+
+  --color-sol-1: #242933;
+
+  color-scheme: dark;
+}
+
+::selection {
+  color: var(--color-nord-0);
+  background: var(--color-nord-8);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-nord-8);
+  outline-offset: 2px;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: color-mix(in srgb, var(--color-nord-1) 40%, transparent);
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--color-nord-3);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-nord-9);
 }
