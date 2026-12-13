@@ -15,7 +15,6 @@
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check"
   },
-  "packageManager": "pnpm@12.18.0",
   "devDependencies": {
     "@stylistic/stylelint-plugin": "^6.0.2",
     "oxfmt": "^0.78.0",
@@ -29,5 +28,6 @@
       "version": "12.18.0",
       "onFail": "download"
     }
-  }
+  },
+  "packageManager": "pnpm@12.18.0"
 }

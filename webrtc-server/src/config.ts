@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import { CsrfProtectionOptions, HttpStatus } from '@nestjs/common';
 import type { CorsOptions } from '@nestjs/common/internal';
 import type { types as mediasoupTypes } from 'mediasoup';
@@ -7,6 +8,7 @@ import type { HttpsOptions } from '@nestjs/common/interfaces/external/https-opti
 
 export type ConfigType = {
   port: number;
+  addr: string;
   httpsOptions?: HttpsOptions;
   logger: ConsoleLoggerOptions;
   cors: CorsOptions;
@@ -53,6 +55,55 @@ function optionalEnv(key: string): string | undefined {
   return value ? value : undefined;
 }
 
+function defaultRouteInterface(): string | undefined {
+  try {
+    const routes = fs.readFileSync('/proc/net/route', 'utf8').split('\n').slice(1);
+    for (const line of routes) {
+      const columns = line.trim().split(/\s+/);
+      if (columns.length > 1 && columns[1] === '00000000') {
+        return columns[0];
+      }
+    }
+  } catch {
+    // /proc/net/route is Linux-only; fall back to interface enumeration below.
+  }
+  return undefined;
+}
+
+function detectAnnouncedAddress(): string | undefined {
+  const interfaces = os.networkInterfaces();
+  const preferred = defaultRouteInterface();
+  const candidates = [
+    ...(preferred ? (interfaces[preferred] ?? []) : []),
+    ...Object.values(interfaces).flatMap((addresses) => addresses ?? []),
+  ];
+  for (const address of candidates) {
+    if (address.family !== 'IPv4' || address.internal) {
+      continue;
+    }
+    if (address.address.startsWith('169.254.')) {
+      continue;
+    }
+    return address.address;
+  }
+  return undefined;
+}
+
+function resolveListenIp(): string {
+  return process.env['MEDIASOUP_LISTEN_IP']?.trim() || '0.0.0.0';
+}
+
+function resolveAnnouncedAddress(listenIp: string): string | undefined {
+  const announced = optionalEnv('MEDIASOUP_ANNOUNCED_ADDRESS');
+  if (announced) {
+    return announced;
+  }
+  if (listenIp === '0.0.0.0' || listenIp === '::') {
+    return detectAnnouncedAddress() ?? '127.0.0.1';
+  }
+  return undefined;
+}
+
 function readHttpsOptions(): HttpsOptions | undefined {
   const keyPath = process.env['HTTPS_PRIVATE_KEY'] ?? './secrets/private-key.pem';
   const certPath = process.env['HTTPS_PUBLIC_CERT'] ?? './secrets/public-certificate.pem';
@@ -65,8 +116,12 @@ function readHttpsOptions(): HttpsOptions | undefined {
   };
 }
 
+const listenIp = resolveListenIp();
+const announcedAddress = resolveAnnouncedAddress(listenIp);
+
 const config: ConfigType = {
   port: parseInt(process.env['PORT'] ?? '3001'),
+  addr: process.env['ADDR'] ?? '0.0.0.0',
   httpsOptions: readHttpsOptions(),
   logger: {
     json: true,
@@ -96,16 +151,16 @@ const config: ConfigType = {
       listenInfos: [
         {
           protocol: 'udp',
-          ip: process.env['MEDIASOUP_LISTEN_IP'] ?? '0.0.0.0',
-          announcedAddress: optionalEnv('MEDIASOUP_ANNOUNCED_ADDRESS'),
+          ip: listenIp,
+          announcedAddress: announcedAddress,
           port: parseInt(process.env['WEBRTC_SERVER_UDP_PORT'] ?? '44444'),
           sendBufferSize: undefined,
           recvBufferSize: undefined,
         },
         {
           protocol: 'tcp',
-          ip: process.env['MEDIASOUP_LISTEN_IP'] ?? '0.0.0.0',
-          announcedAddress: optionalEnv('MEDIASOUP_ANNOUNCED_ADDRESS'),
+          ip: listenIp,
+          announcedAddress: announcedAddress,
           port: parseInt(process.env['WEBRTC_SERVER_TCP_PORT'] ?? '44444'),
           sendBufferSize: undefined,
           recvBufferSize: undefined,

@@ -18,7 +18,8 @@ class M {
 
   static async bootstrap() {
     await M.init();
-    await M.app.listen(config.port);
+    await M.app.listen(config.port, config.addr);
+    console.log(M.app.getHttpServer().address());
   }
 
   private static async init() {

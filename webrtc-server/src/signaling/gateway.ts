@@ -64,7 +64,6 @@ export class SignalingGateway {
           HttpStatus.TOO_MANY_REQUESTS,
         );
       }
-      this.lastRoomCreation.set(client, now);
       const room = await this.sfuService.createRoom({
         roomID: crypto.randomUUIDv7(),
         consumerReplicas: data.consumerReplicas,
@@ -73,6 +72,7 @@ export class SignalingGateway {
         socketServer: this.server,
         client,
       });
+      this.lastRoomCreation.set(client, now);
       ack?.({ status: 'OK', data: { roomID: room.id, peerID: room.admin.id } });
     } catch (error) {
       this.handleError(client, error, ack);

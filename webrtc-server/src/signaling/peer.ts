@@ -23,6 +23,8 @@ const browserFlags = [
   'unknown',
 ];
 
+const ICE_DISCONNECTED_GRACE_MS = 15_000;
+
 type PeerEvents = {
   closed: [];
   joined: [callback: (serializedPeers: signalingTypes.SerializedPeer[]) => void];
@@ -753,7 +755,15 @@ export default class Peer extends EventEmitter<PeerEvents> {
     transport: mediasoupTypes.WebRtcTransport<signalingTypes.TransportAppData>,
   ): void {
     const { direction } = transport.appData;
+    let iceDisconnectTimer: ReturnType<typeof setTimeout> | undefined;
+    const clearIceDisconnectTimer = () => {
+      if (iceDisconnectTimer) {
+        clearTimeout(iceDisconnectTimer);
+        iceDisconnectTimer = undefined;
+      }
+    };
     transport.observer.on('close', () => {
+      clearIceDisconnectTimer();
       this.log.debug('transport.observer.on::close', {
         peerID: this.id,
         transportID: transport.id,
@@ -764,8 +774,39 @@ export default class Peer extends EventEmitter<PeerEvents> {
       this.log.debug('transport.on::icestatechange', {
         peerID: this.id,
         transportID: transport.id,
+        iceState,
       });
-      if (iceState === 'disconnected' || iceState === 'closed') {
+      if (iceState === 'connected' || iceState === 'completed') {
+        clearIceDisconnectTimer();
+        return;
+      }
+      if (iceState === 'disconnected') {
+        if (iceDisconnectTimer) {
+          return;
+        }
+        this.log.warn('WebRtcTransport ice disconnected, waiting for recovery', {
+          direction: direction,
+          peerID: this.id,
+          transportID: transport.id,
+          graceMs: ICE_DISCONNECTED_GRACE_MS,
+        });
+        iceDisconnectTimer = setTimeout(() => {
+          iceDisconnectTimer = undefined;
+          if (transport.closed || this.closed) {
+            return;
+          }
+          this.log.warn('WebRtcTransport ice stayed disconnected, closing', {
+            direction: direction,
+            peerID: this.id,
+            transportID: transport.id,
+          });
+          this.close();
+        }, ICE_DISCONNECTED_GRACE_MS);
+        iceDisconnectTimer.unref?.();
+        return;
+      }
+      if (iceState === 'closed') {
+        clearIceDisconnectTimer();
         this.log.warn('WebRtcTransport ice state changed, closing', {
           direction: direction,
           iceState: iceState,
@@ -804,13 +845,12 @@ export default class Peer extends EventEmitter<PeerEvents> {
         });
         this.emit('sctp-connected', direction);
       } else if (sctpState === 'failed' || sctpState === 'closed') {
-        this.log.debug('WebRtcTransport sctp state changed, closing', {
+        this.log.warn('WebRtcTransport sctp state changed', {
           direction: direction,
           sctpState: sctpState,
           peerID: this.id,
           transportID: transport.id,
         });
-        this.close();
       }
     });
   }
