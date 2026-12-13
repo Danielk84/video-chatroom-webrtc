@@ -1,10 +1,12 @@
 import type { NextConfig } from 'next';
 
 import '@/envConfig';
+import serverConfig from '@/server.config';
 
 const nextConfig: NextConfig = {
   reactCompiler: true,
   crossOrigin: 'use-credentials',
+  allowedDevOrigins: serverConfig.allowedDevOrigins,
   async headers() {
     return [
       {
