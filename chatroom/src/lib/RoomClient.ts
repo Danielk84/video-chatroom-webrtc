@@ -5,6 +5,7 @@ import type { types as MediasoupTypes } from 'mediasoup-client';
 import { Manager, Socket } from 'socket.io-client';
 
 import publicConfig from '@/public.config';
+import { randomString } from '@/utils/random';
 import type { RoomClientAPI } from '@/stores';
 import type { NotificationStore } from '@/stores';
 import type { MediaSource as StoreMediaSource, PeerInfo } from '@/stores/types';
@@ -214,7 +215,7 @@ export default class RoomClient {
     this.manager = new Manager(SIGNALING_URL, {
       autoConnect: false,
       reconnection: false,
-      transports: ['websocket'],
+      transports: ['polling'],
     });
     const socket = this.manager.socket('/signaling');
     this.socket = socket;
@@ -320,6 +321,7 @@ export default class RoomClient {
         return;
       }
       this.notifications.error(`signaling server unreachable: ${error.message}`);
+      console.error(error);
     });
   }
 
@@ -472,8 +474,12 @@ export default class RoomClient {
       const stream = await this.getUserMedia(audio, video);
       this.assertActive(token);
       this.localStream = stream;
+      this.store.getState().setLocalStream(stream);
       this.store.getState().setMic(audio && stream.getAudioTracks().length > 0);
       this.store.getState().setCamera(video && stream.getVideoTracks().length > 0);
+      // Local media is read imperatively by the room UI (getLocalStream); bump the
+      // version so the self-view re-renders as soon as the stream exists.
+      this.store.getState().bumpMedia();
     } catch (error) {
       this.assertActive(token);
       this.store.getState().setMic(false);
@@ -484,7 +490,11 @@ export default class RoomClient {
 
   private async getUserMedia(audio: boolean, video: boolean): Promise<MediaStream> {
     if (!navigator.mediaDevices?.getUserMedia) {
-      throw new Error('this browser does not support media capture');
+      throw new Error(
+        !window.isSecureContext
+          ? 'camera and microphone require HTTPS or localhost'
+          : 'this browser does not support media capture',
+      );
     }
     try {
       return await navigator.mediaDevices.getUserMedia({
@@ -647,10 +657,12 @@ export default class RoomClient {
       if (source === 'screensharing') {
         this.localScreenStream?.getTracks().forEach((localTrack) => localTrack.stop());
         this.localScreenStream = null;
+        this.store.getState().setLocalScreenStream(null);
         this.store.getState().setScreen(false);
       } else {
         this.localStream?.removeTrack(track);
         track.stop();
+        this.store.getState().setLocalStream(this.localStream);
         if (source === 'audio') {
           this.store.getState().setMic(false);
         } else {
@@ -704,6 +716,8 @@ export default class RoomClient {
       target.addTrack(consumer.track);
       consumer.on('trackended', () => this.removeConsumer(event.consumerID));
       consumer.on('transportclose', () => this.removeConsumer(event.consumerID));
+      // Re-publish the (mutated) streams so the room re-renders with the new track.
+      this.store.getState().setPeerStreams(event.peerID, streams);
       this.store.getState().bumpMedia();
     } catch (error) {
       this.notifications.warn(`could not receive media: ${errorMessage(error)}`);
@@ -752,7 +766,7 @@ export default class RoomClient {
     }
     const peer = this.store.getState().peers[peerID];
     this.store.getState().addMessage({
-      id: crypto.randomUUID(),
+      id: randomString(),
       peerID,
       displayName: peer?.displayName || 'Guest',
       text,
@@ -782,6 +796,7 @@ export default class RoomClient {
         screen: new MediaStream(),
       };
       this.remoteStreams.set(peerID, streams);
+      this.store.getState().setPeerStreams(peerID, streams);
     }
     return streams;
   }
@@ -802,6 +817,7 @@ export default class RoomClient {
         track.stop();
       }
       this.remoteStreams.delete(peerID);
+      this.store.getState().setPeerStreams(peerID, null);
     }
     this.store.getState().bumpMedia();
   }
@@ -1019,6 +1035,7 @@ export default class RoomClient {
           }
           addedTrack = track;
           this.localStream.addTrack(track);
+          this.store.getState().setLocalStream(this.localStream);
           await this.produceTrack(track, source);
           producer = this.producers.get(source);
           if (!producer) {
@@ -1078,7 +1095,11 @@ export default class RoomClient {
     let stream: MediaStream | null = null;
     try {
       if (!navigator.mediaDevices?.getDisplayMedia) {
-        throw new Error('this browser does not support screen sharing');
+        throw new Error(
+          !window.isSecureContext
+            ? 'screen sharing requires HTTPS or localhost'
+            : 'this browser does not support screen sharing',
+        );
       }
       if (this.producers.has('screensharing')) {
         throw new Error('screen sharing is already active');
@@ -1092,6 +1113,7 @@ export default class RoomClient {
         throw new Error('no screen track was found');
       }
       this.localScreenStream = stream;
+      this.store.getState().setLocalScreenStream(stream);
       await this.produceTrack(track, 'screensharing');
       if (!this.producers.has('screensharing')) {
         throw new Error('the screen producer was not created');
@@ -1110,6 +1132,7 @@ export default class RoomClient {
         stream?.getTracks().forEach((track) => track.stop());
         if (this.localScreenStream === stream) {
           this.localScreenStream = null;
+          this.store.getState().setLocalScreenStream(null);
         }
         this.store.getState().setScreen(false);
         this.store.getState().bumpMedia();
@@ -1127,6 +1150,7 @@ export default class RoomClient {
     }
     this.localScreenStream?.getTracks().forEach((track) => track.stop());
     this.localScreenStream = null;
+    this.store.getState().setLocalScreenStream(null);
     this.store.getState().setScreen(false);
     this.store.getState().bumpMedia();
   }
@@ -1170,7 +1194,7 @@ export default class RoomClient {
       this.chatProducer.send(JSON.stringify(payload));
       const state = this.store.getState();
       state.addMessage({
-        id: crypto.randomUUID(),
+        id: randomString(),
         peerID: state.selfID ?? 'self',
         displayName: state.displayName || 'You',
         text: value,
@@ -1293,14 +1317,19 @@ export default class RoomClient {
 
     this.localStream?.getTracks().forEach((track) => track.stop());
     this.localStream = null;
+    this.store.getState().setLocalStream(null);
     this.localScreenStream?.getTracks().forEach((track) => track.stop());
     this.localScreenStream = null;
+    this.store.getState().setLocalScreenStream(null);
 
     for (const streams of this.remoteStreams.values()) {
       streams.camera.getTracks().forEach((track) => track.stop());
       streams.screen.getTracks().forEach((track) => track.stop());
     }
     this.remoteStreams.clear();
+    for (const peerID of Object.keys(this.store.getState().peerStreams)) {
+      this.store.getState().setPeerStreams(peerID, null);
+    }
 
     if (this.joinWaiter) {
       clearTimeout(this.joinWaiter.timer);
@@ -1310,5 +1339,6 @@ export default class RoomClient {
 
     this.cleanupSocket();
     this.requestChains.clear();
+    this.store.getState().bumpMedia();
   }
 }

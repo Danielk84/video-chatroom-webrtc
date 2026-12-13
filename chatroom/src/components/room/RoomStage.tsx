@@ -4,10 +4,9 @@ import { useMemo } from 'react';
 
 import style from '@/components/room/RoomStage.module.css';
 import VideoTile from '@/components/video/VideoTile';
-import { useRoomClient, useRoomClientStore } from '@/stores';
+import { useRoomClientStore } from '@/stores';
 
 export default function RoomStage() {
-  const client = useRoomClient();
   const peers = useRoomClientStore((s) => s.peers);
   const displayName = useRoomClientStore((s) => s.displayName);
   const selfID = useRoomClientStore((s) => s.selfID);
@@ -18,6 +17,9 @@ export default function RoomStage() {
   const speaking = useRoomClientStore((s) => s.speaking);
   const activeSpeakerID = useRoomClientStore((s) => s.activeSpeakerID);
   const mediaVersion = useRoomClientStore((s) => s.mediaVersion);
+  const localStream = useRoomClientStore((s) => s.localStream);
+  const localScreenStream = useRoomClientStore((s) => s.localScreenStream);
+  const peerStreams = useRoomClientStore((s) => s.peerStreams);
 
   const peerList = useMemo(
     () =>
@@ -31,18 +33,18 @@ export default function RoomStage() {
   );
 
   const localName = displayName || 'You';
-  const localStream = camera ? client.getLocalStream() : null;
-  const localScreenStream = screen ? client.getLocalScreenStream() : null;
+  const localCameraStream = camera ? localStream : null;
+  const localScreen = screen ? localScreenStream : null;
   const isLocalSpeaking = Boolean(selfID && activeSpeakerID === selfID);
 
   return (
     <section className={style.stage} aria-label="Video room">
       <div className={style.grid}>
-        {localScreenStream && (
+        {localScreen && (
           <VideoTile
             key="local-screen"
             label={`${localName} · screen`}
-            stream={localScreenStream}
+            stream={localScreen}
             version={mediaVersion}
             isLocal
             muted
@@ -58,7 +60,7 @@ export default function RoomStage() {
           if (!peer.media.screensharing) {
             return null;
           }
-          const stream = client.getPeerStream(peer.peerID, 'screen');
+          const stream = peerStreams[peer.peerID]?.screen ?? null;
           if (!stream) {
             return null;
           }
@@ -80,7 +82,7 @@ export default function RoomStage() {
         <VideoTile
           key="local-camera"
           label={localName}
-          stream={localStream}
+          stream={localCameraStream}
           version={mediaVersion}
           isLocal
           muted
@@ -94,7 +96,7 @@ export default function RoomStage() {
           <VideoTile
             key={peer.peerID}
             label={peer.displayName}
-            stream={peer.media.video ? client.getPeerStream(peer.peerID) : null}
+            stream={peer.media.video ? (peerStreams[peer.peerID]?.camera ?? null) : null}
             version={mediaVersion}
             cameraOn={peer.media.video}
             micOn={peer.media.audio}

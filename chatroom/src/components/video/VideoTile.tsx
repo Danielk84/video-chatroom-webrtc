@@ -1,7 +1,7 @@
 'use client';
 
 import clsx from 'clsx';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 
 import style from '@/components/video/VideoTile.module.css';
 
@@ -40,26 +40,43 @@ export default function VideoTile({
   variant = 'camera',
 }: Props) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [hasVideo, setHasVideo] = useState(false);
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video) {
-      return;
-    }
     const source = stream && stream.getTracks().length > 0 ? stream : null;
-    if (video.srcObject !== source) {
+    if (video && video.srcObject !== source) {
       video.srcObject = source;
     }
-    if (source) {
-      void video.play().catch(() => undefined);
+    if (!source) {
+      setHasVideo(false);
+      return;
     }
-  }, [stream, version]);
-
-  const hasVideo = useMemo(() => {
-    if (!stream) {
-      return false;
+    const update = () => {
+      const live = source.getVideoTracks().some((track) => track.readyState === 'live');
+      setHasVideo(live);
+      if (live) {
+        void video?.play().catch(() => undefined);
+      }
+    };
+    update();
+    const tracks = source.getTracks();
+    for (const track of tracks) {
+      track.addEventListener('mute', update);
+      track.addEventListener('unmute', update);
+      track.addEventListener('ended', update);
     }
-    return stream.getVideoTracks().some((track) => track.readyState === 'live');
+    source.addEventListener('addtrack', update);
+    source.addEventListener('removetrack', update);
+    return () => {
+      for (const track of tracks) {
+        track.removeEventListener('mute', update);
+        track.removeEventListener('unmute', update);
+        track.removeEventListener('ended', update);
+      }
+      source.removeEventListener('addtrack', update);
+      source.removeEventListener('removetrack', update);
+    };
   }, [stream, version]);
 
   return (

@@ -4,6 +4,7 @@ import { createStore } from 'zustand/vanilla';
 import { persist, createJSONStorage } from 'zustand/middleware';
 
 import type { Notification, NotificationType } from '@/stores/types';
+import { randomString } from '@/utils/random';
 
 type NotificationStates = {
   readonly queue: Notification[];
@@ -32,7 +33,7 @@ export function createNotificationStore(initStates: NotificationStates = default
       (set, get) => ({
         ...initStates,
         show(msg, type, duration) {
-          const id = crypto.randomUUID();
+          const id = randomString();
           const notif = {
             id,
             msg,

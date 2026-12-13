@@ -31,14 +31,21 @@ function readConnectOptions(): ConnectOptions {
 export default function Page() {
   const router = useRouter();
   const client = useRoomClient();
-  const roomClientStore = useRoomClientStore((s) => s);
   const optionsRef = useRef<ConnectOptions | null>(null);
   const startedRef = useRef(false);
+  const patch = useRoomClientStore((s) => s.patch);
+  const exitRoom = useRoomClientStore((s) => s.exitRoom);
+  const status = useRoomClientStore((s) => s.status);
+  const error = useRoomClientStore((s) => s.error);
+  const roomID = useRoomClientStore((s) => s.roomID);
+  const isAdmin = useRoomClientStore((s) => s.isAdmin);
+  const chatOpen = useRoomClientStore((s) => s.chatOpen);
+
   const start = useCallback(
     (options: ConnectOptions) => {
       optionsRef.current = options;
       if (!options.roomID && options.mode === 'join') {
-        roomClientStore.patch({
+        patch({
           status: 'error',
           error: 'The room link is invalid or incomplete.',
         });
@@ -46,7 +53,7 @@ export default function Page() {
       }
       void client.connect(options);
     },
-    [client, roomClientStore],
+    [client, patch],
   );
   useEffect(() => {
     if (startedRef.current) {
@@ -57,7 +64,7 @@ export default function Page() {
     const mic = params.get('mic') !== '0';
     const camera = params.get('camera') !== '0';
     const options = readConnectOptions();
-    roomClientStore.patch({
+    patch({
       camera,
       mic,
       status: 'connecting',
@@ -71,28 +78,25 @@ export default function Page() {
       window.clearTimeout(timer);
       startedRef.current = false;
     };
-  }, [start, roomClientStore]);
+  }, [start, patch]);
   useEffect(() => {
     return () => {
       client.disconnect();
     };
   }, [client]);
   useEffect(() => {
-    if (!roomClientStore.exitRoom) {
+    if (!exitRoom) {
       return;
     }
-    roomClientStore.patch({ exitRoom: false });
+    patch({ exitRoom: false });
     router.replace('/');
-  }, [roomClientStore.exitRoom, router, roomClientStore]);
+  }, [exitRoom, router, patch]);
   const retry = useCallback(() => {
     if (optionsRef.current) {
       start(optionsRef.current);
     }
   }, [start]);
-  const busy =
-    roomClientStore.status === 'idle' ||
-    roomClientStore.status === 'connecting' ||
-    roomClientStore.status === 'waiting';
+  const busy = status === 'idle' || status === 'connecting' || status === 'waiting';
   return (
     <main className={style.page}>
       <header className={style.topbar}>
@@ -105,17 +109,17 @@ export default function Page() {
           <strong>Nordroom</strong>
         </div>
         <div className={style.roomMeta}>
-          {roomClientStore.roomID && (
-            <code title={roomClientStore.roomID} className={style.roomID}>
-              {roomClientStore.roomID}
+          {roomID && (
+            <code title={roomID} className={style.roomID}>
+              {roomID}
             </code>
           )}
-          <span className={style.mode}>{roomClientStore.isAdmin ? 'host' : 'guest'}</span>
+          <span className={style.mode}>{isAdmin ? 'host' : 'guest'}</span>
         </div>
       </header>
       <div className={style.workspace}>
         <RoomStage />
-        {roomClientStore.chatOpen && (
+        {chatOpen && (
           <div className={style.chat}>
             <ChatPanel />
           </div>
@@ -127,24 +131,20 @@ export default function Page() {
         <div className={style.overlay} aria-live="polite">
           <div className={style.overlayCard}>
             <span className={style.spinner} aria-hidden="true" />
-            <h1>
-              {roomClientStore.status === 'waiting'
-                ? 'Waiting for the host'
-                : 'Setting up your room'}
-            </h1>
+            <h1>{status === 'waiting' ? 'Waiting for the host' : 'Setting up your room'}</h1>
             <p>
-              {roomClientStore.status === 'waiting'
+              {status === 'waiting'
                 ? 'The host has been notified and will admit you shortly.'
                 : 'Connecting to the signaling server and preparing your media.'}
             </p>
           </div>
         </div>
       )}
-      {roomClientStore.status === 'error' && (
+      {status === 'error' && (
         <div className={style.overlay} role="alert">
           <div className={style.overlayCard}>
             <h1>Could not join the room</h1>
-            <p>{roomClientStore.error ?? 'An unexpected error happened.'}</p>
+            <p>{error ?? 'An unexpected error happened.'}</p>
             <div className={style.overlayActions}>
               <button type="button" className={style.primary} onClick={retry}>
                 Try again

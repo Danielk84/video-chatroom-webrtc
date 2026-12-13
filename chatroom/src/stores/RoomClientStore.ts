@@ -27,6 +27,9 @@ type RoomClientStates = {
   activeSpeakerID: string | null;
   blocked: Record<MediaSource, boolean>;
   mediaVersion: number;
+  localStream: MediaStream | null;
+  localScreenStream: MediaStream | null;
+  peerStreams: Record<string, { camera: MediaStream | null; screen: MediaStream | null }>;
   messages: RoomChatMessage[];
   chatOpen: boolean;
   unreadChat: number;
@@ -34,7 +37,7 @@ type RoomClientStates = {
 };
 
 type RoomClientActions = {
-  patch(partial: Partial<RoomClientStates>): void;
+  patch: (partial: Partial<RoomClientStates>) => void;
   reset(): void;
   setConnection(status: ConnectionStatus): void;
   setSelf(info: {
@@ -55,6 +58,12 @@ type RoomClientActions = {
   setMic(mic: boolean): void;
   setScreen(screen: boolean): void;
   setBlocked(source: MediaSource, blocked: boolean): void;
+  setLocalStream(stream: MediaStream | null): void;
+  setLocalScreenStream(stream: MediaStream | null): void;
+  setPeerStreams(
+    peerID: string,
+    streams: { camera: MediaStream | null; screen: MediaStream | null } | null,
+  ): void;
   bumpMedia(): void;
   addMessage(message: RoomChatMessage): void;
   setChatOpen: (open: boolean) => void;
@@ -84,6 +93,9 @@ const defaultInitStates: RoomClientStates = {
     screensharing: false,
   },
   mediaVersion: 0,
+  localStream: null,
+  localScreenStream: null,
+  peerStreams: {},
   messages: [],
   chatOpen: false,
   unreadChat: 0,
@@ -97,6 +109,7 @@ function freshStates(): RoomClientStates {
     peers: {},
     joiningPeers: [],
     speaking: {},
+    peerStreams: {},
     messages: [],
   };
 }
@@ -106,8 +119,8 @@ export function createRoomClientStore(initStates: RoomClientStates = defaultInit
     persist(
       (set) => ({
         ...initStates,
-        patch(partial) {
-          set(partial);
+        patch: (partial) => {
+          set(() => partial);
         },
         reset() {
           set((state) => ({
@@ -201,6 +214,23 @@ export function createRoomClientStore(initStates: RoomClientStates = defaultInit
           set((state) => ({
             blocked: { ...state.blocked, [source]: blocked },
           }));
+        },
+        setLocalStream(stream) {
+          set({ localStream: stream });
+        },
+        setLocalScreenStream(stream) {
+          set({ localScreenStream: stream });
+        },
+        setPeerStreams(peerID, streams) {
+          set((state) => {
+            const next = { ...state.peerStreams };
+            if (streams) {
+              next[peerID] = { ...streams };
+            } else {
+              delete next[peerID];
+            }
+            return { peerStreams: next };
+          });
         },
         bumpMedia() {
           set((state) => ({ mediaVersion: state.mediaVersion + 1 }));
