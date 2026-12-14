@@ -95,7 +95,7 @@
 }
 
 .nameForm input:focus {
-  border-color: color-mix(in srgb, var(--color-nord-8) 6%);
+  border-color: color-mix(in srgb, var(--color-nord-8) 60%, transparent);
 }
 
 .wideButton {
@@ -126,7 +126,7 @@
   padding: 10px 12px;
   border-radius: 12px;
   border: 1px solid color-mix(in srgb, var(--color-nord-4) 7%, transparent);
-  background: color-mix(in srgb, var(--color-nord-6) 35%, transparent);
+  background: color-mix(in srgb, var(--color-nord-6) 5%, transparent);
 }
 
 .peerIdentity {
@@ -206,4 +206,19 @@
 .leave:hover,
 .dangerWide:hover {
   filter: brightness(1.08);
+}
+
+@media (max-width: 560px) {
+  .menu {
+    width: min(520px, 100%);
+  }
+
+  .peers li {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .peerActions {
+    justify-content: flex-start;
+  }
 }

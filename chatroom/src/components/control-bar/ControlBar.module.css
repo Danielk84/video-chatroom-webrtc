@@ -12,19 +12,40 @@
 
 .control-bar-content {
   flex-direction: row;
-  gap: 30px;
+  gap: clamp(8px, 2.5vw, 30px);
   height: 100%;
 }
 
 .control-bar {
   --r: 32px;
-  padding: 1em 1.5em;
+  --control-icon-size: 42px;
+  --bb: blur(24px);
+  padding: 1em clamp(0.75em, 2vw, 1.5em);
   border-top-left-radius: var(--r);
   border-top-right-radius: var(--r);
   width: 100%;
   justify-content: space-between;
+  gap: clamp(8px, 2vw, 24px);
   z-index: 50;
-  background-color: var(--color-nord-0);
+  -webkit-backdrop-filter: var(--bb);
+  backdrop-filter: var(--bb);
+  background-color: color-mix(in srgb, var(--color-nord-0) 90%, transparent);
+}
+
+@media (max-width: 640px) {
+  .control-bar {
+    --control-icon-size: clamp(26px, 8vw, 36px);
+    --r: 0px;
+  }
+
+  .control-bar-box {
+    --p: 0px;
+    height: 76px;
+  }
+
+  .control-bar-content {
+    gap: 6px;
+  }
 }
 
 .chat-button {

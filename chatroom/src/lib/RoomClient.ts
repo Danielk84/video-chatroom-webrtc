@@ -33,6 +33,7 @@ import type {
 } from '@/lib/types';
 
 const SIGNALING_URL = publicConfig.signalingURL;
+const SIGNALING_PATH = publicConfig.signalingPath;
 const REQUEST_TIMEOUT = 20_000;
 const JOIN_TIMEOUT = 2 * 60 * 1000;
 
@@ -215,7 +216,7 @@ export default class RoomClient {
     this.manager = new Manager(SIGNALING_URL, {
       autoConnect: false,
       reconnection: false,
-      transports: ['polling'],
+      path: SIGNALING_PATH,
     });
     const socket = this.manager.socket('/signaling');
     this.socket = socket;
@@ -289,8 +290,13 @@ export default class RoomClient {
         if (token !== this.session) {
           return;
         }
+        const error = (message as { error?: unknown } | null)?.error;
         const text =
-          typeof message === 'string' ? message : `the server rejected the request (${code})`;
+          typeof message === 'string'
+            ? message
+            : typeof error === 'string'
+              ? error
+              : `the server rejected the request (${code})`;
         this.notifications.error(text);
       });
     }
@@ -322,6 +328,19 @@ export default class RoomClient {
       }
       this.notifications.error(`signaling server unreachable: ${error.message}`);
       console.error(error);
+    });
+    socket.on('exception', (payload: unknown) => {
+      if (token !== this.session) {
+        return;
+      }
+      const message = (payload as { message?: unknown } | null)?.message;
+      const text =
+        typeof payload === 'string'
+          ? payload
+          : typeof message === 'string'
+            ? message
+            : 'the signaling server rejected the request';
+      this.notifications.error(text);
     });
   }
 

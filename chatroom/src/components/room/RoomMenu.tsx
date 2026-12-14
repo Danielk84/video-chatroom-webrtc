@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import style from '@/components/room/RoomMenu.module.css';
 import FloatingBox from '@/components/floating/FloatingBox';
-import { useRoomClient, useRoomClientStore } from '@/stores';
+import { useNotificationStore, useRoomClient, useRoomClientStore } from '@/stores';
 
 export default function RoomMenu({ onClose }: { onClose: () => void }) {
   const client = useRoomClient();
@@ -14,6 +14,7 @@ export default function RoomMenu({ onClose }: { onClose: () => void }) {
   const peers = useRoomClientStore((s) => s.peers);
   const chatOpen = useRoomClientStore((s) => s.chatOpen);
   const setChatOpen = useRoomClientStore((s) => s.setChatOpen);
+  const notifications = useNotificationStore((s) => s);
   const [name, setName] = useState(displayName);
   const [copied, setCopied] = useState(false);
 
@@ -28,11 +29,18 @@ export default function RoomMenu({ onClose }: { onClose: () => void }) {
       return;
     }
     try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error('the clipboard is not available in this browser');
+      }
       await navigator.clipboard.writeText(shareLink || roomID);
       setCopied(true);
+      notifications.success('Room link copied');
       setTimeout(() => setCopied(false), 1600);
-    } catch {
+    } catch (error) {
       setCopied(false);
+      notifications.warn(
+        `Could not copy the link: ${error instanceof Error ? error.message : 'unknown error'}`,
+      );
     }
   }
 
@@ -56,7 +64,14 @@ export default function RoomMenu({ onClose }: { onClose: () => void }) {
             className={style.nameForm}
             onSubmit={(event) => {
               event.preventDefault();
-              client.changeDisplayName(name);
+              const value = name.trim();
+              if (!value) {
+                notifications.warn('Display name cannot be empty');
+                return;
+              }
+              client.changeDisplayName(value);
+              setName(value);
+              notifications.success('Display name updated');
             }}
           >
             <input

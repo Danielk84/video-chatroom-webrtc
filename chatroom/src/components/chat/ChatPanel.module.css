@@ -134,7 +134,7 @@
 }
 
 .composer input:focus {
-  border-color: color-mix(in srgb, var(--color-nord-8) 6%, transparent);
+  border-color: color-mix(in srgb, var(--color-nord-8) 60%, transparent);
 }
 
 .composer button {

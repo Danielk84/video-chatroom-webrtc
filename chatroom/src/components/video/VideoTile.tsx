@@ -79,6 +79,8 @@ export default function VideoTile({
     };
   }, [stream, version]);
 
+  const showVideo = hasVideo && (variant === 'screen' || cameraOn);
+
   return (
     <article
       className={clsx(style.tile, speaking && style.speaking, variant === 'screen' && style.screen)}
@@ -88,13 +90,13 @@ export default function VideoTile({
         className={clsx(
           style.video,
           isLocal && variant === 'camera' && style.mirror,
-          !hasVideo && style.hidden,
+          !showVideo && style.hidden,
         )}
         autoPlay
         playsInline
         muted={muted || isLocal}
       />
-      {!hasVideo && (
+      {!showVideo && (
         <div className={clsx(style.placeholder, isLocal && style.localPlaceholder)}>
           <span className={style.avatar}>{initials(label) || '?'}</span>
           <span className={style.placeholderLabel}>

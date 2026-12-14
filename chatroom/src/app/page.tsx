@@ -84,7 +84,7 @@ export default function Home() {
           </span>
           <div>
             <strong>Nordroom</strong>
-            <small>peer-to-peer video rooms</small>
+            <small>small video rooms</small>
           </div>
         </div>
         <span className={style.status}>

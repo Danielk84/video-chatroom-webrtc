@@ -96,7 +96,7 @@ export default function RoomStage() {
           <VideoTile
             key={peer.peerID}
             label={peer.displayName}
-            stream={peer.media.video ? (peerStreams[peer.peerID]?.camera ?? null) : null}
+            stream={peerStreams[peer.peerID]?.camera ?? null}
             version={mediaVersion}
             cameraOn={peer.media.video}
             micOn={peer.media.audio}

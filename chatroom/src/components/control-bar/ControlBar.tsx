@@ -13,7 +13,7 @@ import { useRoomClient, useRoomClientStore } from '@/stores';
 import type { ConnectionStatusType } from '@/components/control-bar/types';
 import type { ConnectionStatus as StoreConnectionStatus } from '@/stores/types';
 
-const iconSize = '42px';
+const iconSize = 'var(--control-icon-size, 42px)';
 
 function toStatus(status: StoreConnectionStatus): ConnectionStatusType {
   switch (status) {

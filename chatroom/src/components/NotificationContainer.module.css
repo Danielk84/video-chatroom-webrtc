@@ -26,7 +26,7 @@
   gap: 5px;
   align-items: start;
   justify-content: space-between;
-  width: 450px;
+  width: min(450px, calc(100vw - 16px));
   max-height: 150px;
   min-height: fit-content;
   border-radius: 18px;

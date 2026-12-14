@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
 
 import style from '@/components/floating/FloatingBox.module.css';
 import icons from '@/icons';
@@ -13,12 +13,24 @@ export default function FloatingBox({
   onDelete: () => void;
   children: ReactNode;
 }) {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onDelete();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [onDelete]);
+
   return (
-    <section className={'c-floating-window'}>
+    <section className={'c-floating-window'} role="dialog" aria-modal="true" aria-label="Room menu">
       <div className={'c-floating-box'}>
         <div className={style['floating-box-nav-bar']}>
           <IconStyle>
-            <button onClick={onDelete}>
+            <button type="button" onClick={onDelete} aria-label="close menu">
               <icons.controlBar.closeMenu />
             </button>
           </IconStyle>

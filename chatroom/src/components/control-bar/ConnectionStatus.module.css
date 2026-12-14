@@ -20,5 +20,16 @@
 
 .connecting {
   background-color: var(--color-nord-13);
-  color: var(--color-nord-6);
+  color: var(--color-nord-0);
+}
+
+@media (max-width: 480px) {
+  .connection-status {
+    padding: 0.35em;
+    gap: 0;
+  }
+
+  .connection-status span {
+    display: none;
+  }
 }

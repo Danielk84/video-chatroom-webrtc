@@ -136,7 +136,7 @@
   background: linear-gradient(
     160deg,
     color-mix(in srgb var(--color-nord-3) 90%, transparent),
-    color-mix(in srgb, var(--nord-0) 96%, transparent)
+    color-mix(in srgb, var(--color-nord-0) 96%, transparent)
   );
   box-shadow: 0 30px 80px color-mix(in srgb, var(--color-sol-1) 42%, transparent);
   text-align: center;
