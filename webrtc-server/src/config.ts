@@ -15,6 +15,7 @@ export type ConfigType = {
   csrf: CsrfProtectionOptions;
   sfuSettings: {
     workerPool: number;
+    maxRooms: number;
     maxPeerJoinTimerSec: number;
     workerSettings: mediasoupTypes.WorkerSettings;
     webRtcServerOptions: {
@@ -55,6 +56,19 @@ function optionalEnv(key: string): string | undefined {
   return value ? value : undefined;
 }
 
+function integerEnv(
+  key: string,
+  fallback: number,
+  { min, max }: { min: number; max: number },
+): number {
+  const raw = process.env[key]?.trim();
+  const value = raw === undefined || raw === '' ? fallback : Number(raw);
+  if (!Number.isInteger(value) || value < min || value > max) {
+    throw new Error(`${key} must be an integer between ${min} and ${max}`);
+  }
+  return value;
+}
+
 function defaultRouteInterface(): string | undefined {
   try {
     const routes = fs.readFileSync('/proc/net/route', 'utf8').split('\n').slice(1);
@@ -64,9 +78,7 @@ function defaultRouteInterface(): string | undefined {
         return columns[0];
       }
     }
-  } catch {
-    // /proc/net/route is Linux-only; fall back to interface enumeration below.
-  }
+  } catch {}
   return undefined;
 }
 
@@ -120,7 +132,7 @@ const listenIp = resolveListenIp();
 const announcedAddress = resolveAnnouncedAddress(listenIp);
 
 const config: ConfigType = {
-  port: parseInt(process.env['PORT'] ?? '3001'),
+  port: integerEnv('PORT', 3001, { min: 1, max: 65_535 }),
   addr: process.env['ADDR'] ?? '0.0.0.0',
   httpsOptions: readHttpsOptions(),
   logger: {
@@ -140,8 +152,9 @@ const config: ConfigType = {
     trustedOrigins: parseEnvList('CSRF_TRUSTED_ORIGINS'),
   },
   sfuSettings: {
-    workerPool: parseInt(process.env['SFU_WORKER_POOL'] ?? '1'),
-    maxPeerJoinTimerSec: parseInt(process.env['SFU_PEER_JOIN_TIMER_SEC'] ?? '120'),
+    workerPool: integerEnv('SFU_WORKER_POOL', 1, { min: 1, max: 16 }),
+    maxRooms: integerEnv('SFU_MAX_ROOMS', 50, { min: 1, max: 1000 }),
+    maxPeerJoinTimerSec: integerEnv('SFU_PEER_JOIN_TIMER_SEC', 120, { min: 5, max: 3600 }),
     workerSettings: {
       logLevel: (process.env['WORKER_SETTINGS_LOGLEVEL'] ??
         'warn') as mediasoupTypes.WorkerLogLevel,
@@ -153,7 +166,7 @@ const config: ConfigType = {
           protocol: 'udp',
           ip: listenIp,
           announcedAddress: announcedAddress,
-          port: parseInt(process.env['WEBRTC_SERVER_UDP_PORT'] ?? '44444'),
+          port: integerEnv('WEBRTC_SERVER_UDP_PORT', 44444, { min: 1, max: 65_535 }),
           sendBufferSize: undefined,
           recvBufferSize: undefined,
         },
@@ -161,7 +174,7 @@ const config: ConfigType = {
           protocol: 'tcp',
           ip: listenIp,
           announcedAddress: announcedAddress,
-          port: parseInt(process.env['WEBRTC_SERVER_TCP_PORT'] ?? '44444'),
+          port: integerEnv('WEBRTC_SERVER_TCP_PORT', 44444, { min: 1, max: 65_535 }),
           sendBufferSize: undefined,
           recvBufferSize: undefined,
         },

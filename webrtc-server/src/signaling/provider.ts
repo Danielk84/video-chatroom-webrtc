@@ -58,6 +58,12 @@ export default class SFUService implements OnModuleInit, OnModuleDestroy {
     if (config.sfuSettings.workerPool < 1) {
       throw new Error('config.sfuSettings.workerPool must be greater than zero');
     }
+    const maxPortShift = config.sfuSettings.workerPool - 1;
+    for (const listenInfo of config.sfuSettings.webRtcServerOptions.listenInfos) {
+      if (listenInfo.port !== undefined && listenInfo.port + maxPortShift > 65_535) {
+        throw new Error('WEBRTC_SERVER_UDP_PORT/TCP_PORT leaves no room for the worker pool');
+      }
+    }
     const servers: WorkersAndWebRTCServers = new Map();
     for (let idx = 0; idx < config.sfuSettings.workerPool; idx++) {
       const worker = await mediasoup.createWorker<WorkerAppData>({
@@ -119,6 +125,12 @@ export default class SFUService implements OnModuleInit, OnModuleDestroy {
     if (usePipeTransports && config.sfuSettings.workerPool < 2) {
       throw new Error(
         'at least 2 mediasoup Workers are needed to create a Room with usePipeTransports option',
+      );
+    }
+    if (this.roomQueues.size >= config.sfuSettings.maxRooms) {
+      throw new SignalingError(
+        'the server is at room capacity, try again later',
+        HttpStatus.TOO_MANY_REQUESTS,
       );
     }
     this.claimClient(client, roomID);
@@ -194,12 +206,15 @@ export default class SFUService implements OnModuleInit, OnModuleDestroy {
   claimClient(client: Socket, roomID: RoomID): void {
     const currentRoomID = this.clientRooms.get(client);
     if (currentRoomID !== undefined) {
-      throw new SignalingError(
-        currentRoomID === roomID
-          ? 'you already joined this room'
-          : 'you are already connected to another room',
-        HttpStatus.CONFLICT,
-      );
+      if (this.roomQueues.has(currentRoomID)) {
+        throw new SignalingError(
+          currentRoomID === roomID
+            ? 'you already joined this room'
+            : 'you are already connected to another room',
+          HttpStatus.CONFLICT,
+        );
+      }
+      this.clientRooms.delete(client);
     }
     this.clientRooms.set(client, roomID);
   }

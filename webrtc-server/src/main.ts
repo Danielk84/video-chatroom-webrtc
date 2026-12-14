@@ -31,6 +31,7 @@ class M {
       },
       httpsOptions: config.httpsOptions,
     });
+    app.setGlobalPrefix('webrtc-server');
     app.useWebSocketAdapter(
       new IoAdapter(app, {
         maxConcurrentMessages: 100,

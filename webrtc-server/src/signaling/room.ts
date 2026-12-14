@@ -7,6 +7,7 @@ import { AwaitQueue } from 'awaitqueue';
 import config from '@/config.js';
 import Peer from '@/signaling/peer.js';
 import { SignalingError } from '@/signaling/errors.js';
+import { normalizeDisplayName } from '@/signaling/utils.js';
 import type * as signalingTypes from '@/signaling/types.js';
 
 const MAX_ROOM_PEERS = 100;
@@ -178,7 +179,7 @@ export default class Room extends EventEmitter<RoomEvents> {
         status: 'OK',
         data: {
           peerID: peer.id,
-          displayName: info?.displayName?.trim() || undefined,
+          displayName: normalizeDisplayName(info?.displayName) || undefined,
           device: info?.device,
         },
       });
@@ -186,38 +187,44 @@ export default class Room extends EventEmitter<RoomEvents> {
     return peer;
   }
 
-  acceptPeer(peerID: signalingTypes.PeerID, client: Socket): void {
+  acceptPeer(peerID: signalingTypes.PeerID, client: Socket): Promise<void> {
     if (!this.isAdmin(client)) {
-      throw new SignalingError('not permitted operation', HttpStatus.FORBIDDEN);
+      return Promise.reject(new SignalingError('not permitted operation', HttpStatus.FORBIDDEN));
     }
     if (!this.joiningPeers.has(peerID)) {
-      throw new SignalingError('PeerID not found', HttpStatus.NOT_FOUND);
+      return Promise.reject(new SignalingError('PeerID not found', HttpStatus.NOT_FOUND));
     }
-    this.enqueue(async () => {
+    return this.queueTasks.push(async () => {
       this.log.debug('acceptPeer()', { accepted_peerID: peerID, client_peerID: this.admin.id });
+      if (this.closed) {
+        throw new SignalingError('room is closed', HttpStatus.GONE);
+      }
       const peer = this.joiningPeers.get(peerID);
       if (!peer) {
         throw new SignalingError('PeerID not found', HttpStatus.NOT_FOUND);
       }
-      this.joiningPeers.delete(peerID);
       await this.addPeer(peer);
+      this.joiningPeers.delete(peerID);
       peer.notify('accept-join', 'accepted joining');
     });
   }
 
-  rejectPeer(peerID: signalingTypes.PeerID, client: Socket): void {
+  rejectPeer(peerID: signalingTypes.PeerID, client: Socket): Promise<void> {
     if (!this.isAdmin(client)) {
-      throw new SignalingError('not permitted operation', HttpStatus.FORBIDDEN);
+      return Promise.reject(new SignalingError('not permitted operation', HttpStatus.FORBIDDEN));
     }
     if (!this.joiningPeers.has(peerID)) {
-      throw new SignalingError('PeerID not found', HttpStatus.NOT_FOUND);
+      return Promise.reject(new SignalingError('PeerID not found', HttpStatus.NOT_FOUND));
     }
-    const peer = this.joiningPeers.get(peerID);
-    this.joiningPeers.delete(peerID);
-    if (peer) {
+    return this.queueTasks.push(async () => {
+      const peer = this.joiningPeers.get(peerID);
+      if (!peer) {
+        return;
+      }
+      this.joiningPeers.delete(peerID);
       peer.notify('not-joined', { msg: 'joining request rejected' });
       peer.close();
-    }
+    });
   }
 
   private async addPeer(peer: Peer): Promise<void> {
@@ -225,27 +232,36 @@ export default class Room extends EventEmitter<RoomEvents> {
       throw new SignalingError('peerID already exists in room', HttpStatus.NOT_ACCEPTABLE);
     }
     this.peers.set(peer.id, peer);
-    await peer.client.join(this.roomID);
+    peer.markAsAccepted();
+    try {
+      await peer.client.join(this.roomID);
+    } catch (error) {
+      this.peers.delete(peer.id);
+      peer.close();
+      throw error;
+    }
   }
 
-  removePeer(peerID: signalingTypes.PeerID, client: Socket, reason?: string): void {
+  removePeer(peerID: signalingTypes.PeerID, client: Socket, reason?: string): Promise<void> {
     const issuerID = this.getPeerIDFromPeer(client);
     if (issuerID === undefined) {
-      throw new SignalingError('user not registered in room', HttpStatus.FORBIDDEN);
+      return Promise.reject(
+        new SignalingError('user not registered in room', HttpStatus.FORBIDDEN),
+      );
     }
     if (!this.isAdmin(issuerID) && peerID !== issuerID) {
       this.log.warn('non-admin user tried to remove another peer', {
         ip: client.handshake.address,
       });
-      throw new SignalingError('not permitted operation', HttpStatus.FORBIDDEN);
+      return Promise.reject(new SignalingError('not permitted operation', HttpStatus.FORBIDDEN));
     }
     const peer = this.peers.get(peerID);
     if (peer === undefined) {
-      throw new SignalingError('peerID does not exist', HttpStatus.NOT_FOUND);
+      return Promise.reject(new SignalingError('peerID does not exist', HttpStatus.NOT_FOUND));
     }
     this.peers.delete(peerID);
     peer.notify('removed-from-room', { msg: reason ?? 'you were removed from the room' });
-    this.enqueue(async () => {
+    return this.queueTasks.push(async () => {
       this.log.debug('removePeer()', { removedPeerID: peerID, clientPeerID: issuerID });
       await peer.client.leave(this.roomID);
       peer.close();

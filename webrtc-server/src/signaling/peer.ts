@@ -6,7 +6,8 @@ import * as mediasoup from 'mediasoup';
 import type { types as mediasoupTypes } from 'mediasoup';
 
 import config from '@/config.js';
-import { SignalingError } from './errors.js';
+import { SignalingError } from '@/signaling/errors.js';
+import { normalizeDisplayName } from '@/signaling/utils.js';
 import type * as signalingTypes from '@/signaling/types.js';
 import type * as signalingRes from '@/signaling/res.js';
 import type * as signalingReq from '@/signaling/req.js';
@@ -68,6 +69,7 @@ export default class Peer extends EventEmitter<PeerEvents> {
   private joinTimer: ReturnType<typeof setTimeout>;
   private peerID: string;
   private joined: boolean = false;
+  private accepted: boolean = false;
   private displayName: string;
   private device: signalingTypes.PeerDevice;
   private rtpCapabilities: mediasoupTypes.RtpCapabilities;
@@ -318,15 +320,25 @@ export default class Peer extends EventEmitter<PeerEvents> {
       }
       case 'setConsumerPreferredLayers': {
         const consumer = this.consumers.get(data.consumerID);
-        await consumer?.setPreferredLayers({
-          spatialLayer: data.spatialLayer,
-          temporalLayer: data.temporalLayer,
-        });
+        const { spatialLayer, temporalLayer } = data;
+        if (
+          !Number.isInteger(spatialLayer) ||
+          spatialLayer < 0 ||
+          !Number.isInteger(temporalLayer) ||
+          temporalLayer < 0
+        ) {
+          throw new SignalingError('invalid preferred layers', HttpStatus.BAD_REQUEST);
+        }
+        await consumer?.setPreferredLayers({ spatialLayer, temporalLayer });
         break;
       }
       case 'setConsumerPriority': {
         const consumer = this.consumers.get(data.consumerID);
-        await consumer?.setPriority(data.priority);
+        const { priority } = data;
+        if (!Number.isInteger(priority) || priority < 0 || priority > 255) {
+          throw new SignalingError('invalid consumer priority', HttpStatus.BAD_REQUEST);
+        }
+        await consumer?.setPriority(priority);
         break;
       }
       case 'requestConsumerKeyFrame': {
@@ -335,8 +347,8 @@ export default class Peer extends EventEmitter<PeerEvents> {
         break;
       }
       case 'changeDisplayName': {
-        const displayName = data.displayName?.trim();
-        if (!displayName || displayName.length > 64) {
+        const displayName = normalizeDisplayName(data?.displayName);
+        if (!displayName) {
           throw new SignalingError('invalid display name', HttpStatus.BAD_REQUEST);
         }
         const old = this.displayName;
@@ -357,6 +369,7 @@ export default class Peer extends EventEmitter<PeerEvents> {
     this.log.debug('handleSocketReq', { peerID: this.id, method });
     switch (method) {
       case 'getRouterRtpCapabilities': {
+        this.assertAccepted();
         this.emit('get-router-rtp-capabilities', (routerRtpCapabilities) => {
           this.acceptDTO<signalingRes.SocketRes.GetRouterRtpCapabilities>(method, {
             status: 'OK',
@@ -368,12 +381,13 @@ export default class Peer extends EventEmitter<PeerEvents> {
         break;
       }
       case 'join': {
+        this.assertAccepted();
         if (this.joined) {
           throw new SignalingError('user already joined', HttpStatus.NOT_ACCEPTABLE);
         }
-        const { displayName, device, rtpCapabilities } = data;
-        const normalizedName = typeof displayName === 'string' ? displayName.trim() : '';
-        if (!normalizedName || normalizedName.length > 64) {
+        const { device, rtpCapabilities } = data;
+        const normalizedName = normalizeDisplayName(data?.displayName);
+        if (!normalizedName) {
           throw new SignalingError('invalid display name', HttpStatus.BAD_REQUEST);
         }
         if (!rtpCapabilities || typeof rtpCapabilities !== 'object') {
@@ -407,6 +421,7 @@ export default class Peer extends EventEmitter<PeerEvents> {
         break;
       }
       case 'createWebRtcTransport': {
+        this.assertAccepted();
         const { forceTcp, disableBwe, appData } = data;
         const direction = appData?.direction;
         if (direction !== 'producer' && direction !== 'consumer') {
@@ -686,6 +701,16 @@ export default class Peer extends EventEmitter<PeerEvents> {
 
   markAsAdmin(): void {
     this.isAdmin = true;
+  }
+
+  markAsAccepted(): void {
+    this.accepted = true;
+  }
+
+  private assertAccepted(): void {
+    if (!this.accepted) {
+      throw new SignalingError('waiting for the room host to accept you', HttpStatus.FORBIDDEN);
+    }
   }
 
   getMediaState(): signalingTypes.MediaState {

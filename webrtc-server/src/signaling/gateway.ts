@@ -114,11 +114,11 @@ export class SignalingGateway {
       const room = await this.sfuService.getRoom(data.roomID);
       switch (data.status) {
         case 'accept': {
-          room.acceptPeer(data.peerID, client);
+          await room.acceptPeer(data.peerID, client);
           break;
         }
         case 'reject': {
-          room.rejectPeer(data.peerID, client);
+          await room.rejectPeer(data.peerID, client);
           break;
         }
         default: {
@@ -139,7 +139,7 @@ export class SignalingGateway {
   ) {
     try {
       const room = await this.sfuService.getRoom(data.roomID);
-      room.removePeer(data.peerID, client, 'you were removed from the room by the host');
+      await room.removePeer(data.peerID, client, 'you were removed from the room by the host');
       ack?.({ status: 'OK', data: undefined });
     } catch (error) {
       this.handleError(client, error, ack);
