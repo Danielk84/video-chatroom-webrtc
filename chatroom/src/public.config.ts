@@ -5,8 +5,8 @@ export type PublicConfigType = {
   signalingPath: string;
 };
 
-const DEFAULT_SIGNALING_PORT = '3001';
-const DEFAULT_SIGNALING_PATH = '/socket.io';
+const DEFAULT_SIGNALING_PORT = '443';
+const DEFAULT_SIGNALING_PATH = '/webrtc-server/socket.io/';
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 
 function isLoopback(hostname: string): boolean {

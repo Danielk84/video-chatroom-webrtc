@@ -29,6 +29,7 @@ type AckFn<T> = (response: signalingRes.SocketResponseDTO<T>) => void;
 
 @WebSocketGateway({
   namespace: 'signaling',
+  path: '/webrtc-server/socket.io/',
   cors: config.cors,
 })
 @UsePipes(

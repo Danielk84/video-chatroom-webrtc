@@ -6,9 +6,7 @@ import { IoAdapter } from '@nestjs/platform-socket.io';
 
 try {
   loadEnvFile();
-} catch {
-  throw new Error('failed to read config file');
-}
+} catch {}
 const { default: config } = await import('@/config.js');
 const { AppModule } = await import('@/app.module.js');
 
